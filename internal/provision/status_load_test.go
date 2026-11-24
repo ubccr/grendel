@@ -11,7 +11,6 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -23,7 +22,7 @@ import (
 	"github.com/ubccr/grendel/pkg/model"
 )
 
-// TestProvisionWaveLoad drives a whole cluster rebooting at once through the provision status path, against a database file as grendeld runs it, and reports how long each report took. It is slow, so it only runs when GRENDEL_LOAD_NODES is set, to the number of nodes:
+// TestProvisionWaveLoad drives a whole cluster rebooting at once through the provision status path, against a database file as grendeld runs it, and reports how fast they were written. It is slow, so it only runs when GRENDEL_LOAD_NODES is set, to the number of nodes:
 //
 //	GRENDEL_LOAD_NODES=1000 go test ./internal/provision -run TestProvisionWaveLoad -v
 func TestProvisionWaveLoad(t *testing.T) {
@@ -84,8 +83,6 @@ func TestProvisionWaveLoad(t *testing.T) {
 	recorded := make(chan error, 1)
 	go func() { recorded <- events.New(db).Run(ctx) }()
 
-	var mu sync.Mutex
-	var took []time.Duration
 	started := time.Now()
 	for _, step := range steps {
 		work := make(chan *model.Host)
@@ -94,15 +91,9 @@ func TestProvisionWaveLoad(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				var mine []time.Duration
 				for host := range work {
-					t0 := time.Now()
 					step(host)
-					mine = append(mine, time.Since(t0))
 				}
-				mu.Lock()
-				took = append(took, mine...)
-				mu.Unlock()
 			}()
 		}
 		for _, host := range hosts {
@@ -110,15 +101,14 @@ func TestProvisionWaveLoad(t *testing.T) {
 		}
 		close(work)
 		wg.Wait()
+		require.NoError(t, FlushStatus(ctx))
 	}
 	wall := time.Since(started)
 	cancel()
 	require.NoError(t, <-recorded)
 
-	slices.Sort(took)
-	pct := func(p float64) time.Duration { return took[int(float64(len(took)-1)*p)] }
-	t.Logf("%d nodes, %d reports in %s (%.0f reports/s)", nodes, len(took), wall.Round(time.Millisecond), float64(len(took))/wall.Seconds())
-	t.Logf("per report: p50 %s  p90 %s  p99 %s  max %s", pct(.5), pct(.9), pct(.99), took[len(took)-1])
+	reports := nodes * len(steps)
+	t.Logf("%d nodes, %d reports written in %s (%.0f reports/s)", nodes, reports, wall.Round(time.Millisecond), float64(reports)/wall.Seconds())
 
 	list, err := db.Events(model.EventFilter{Kind: model.EventKindProvision})
 	require.NoError(t, err)

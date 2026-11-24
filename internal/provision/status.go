@@ -5,6 +5,7 @@
 package provision
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +13,9 @@ import (
 	"net/http"
 	"net/netip"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -38,22 +41,86 @@ const (
 
 var errOtherBoot = errors.New("provision already finished in another boot")
 
-// recordStatus changes the host's provision status with update. Tracking status must never get in the way of a boot, so a failure is only logged
-func recordStatus(db store.Store, host *model.Host, update func(s *model.ProvisionStatus, now time.Time)) {
-	err := updateStatus(db, host, func(s *model.ProvisionStatus, now time.Time) error {
-		update(s, now)
-		return nil
+// statusQueueSize is how many status writes can wait before recording one blocks its caller
+const statusQueueSize = 8192
+
+var errStaleStatus = errors.New("a newer provision status is already stored")
+
+var (
+	statusQueue  = make(chan func(), statusQueueSize)
+	statusWriter sync.Once
+)
+
+// queueStatus hands fn to the one goroutine that writes statuses, so they reach the database in the order they were recorded. The database takes one write at a time, and a burst of nodes would otherwise hold up every DHCP offer and boot response, and any other write, behind the status writes of the others
+func queueStatus(ctx context.Context, fn func()) error {
+	statusWriter.Do(func() {
+		go func() {
+			for fn := range statusQueue {
+				fn()
+			}
+		}()
 	})
-	if err != nil {
-		log.Warnf("failed to record provision status for %s: %s", host.Name, err)
+
+	select {
+	case statusQueue <- fn:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
-// updateStatus lets update change the host's provision status and writes it with the node's row in the provisioning event, in one transaction. An error from update is returned with nothing written
-func updateStatus(db store.Store, host *model.Host, update func(s *model.ProvisionStatus, now time.Time) error) error {
-	now := time.Now().UTC()
+// FlushStatus waits for every status recorded before the call to be written, so none is lost when the database is about to close
+func FlushStatus(ctx context.Context) error {
+	done := make(chan struct{})
+	if err := queueStatus(ctx, func() { close(done) }); err != nil {
+		return err
+	}
 
-	return db.UpdateProvisionStatus(host.UID.String(), events.Provisioning(now), func(status *model.ProvisionStatus) (*model.EventNode, error) {
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// recordStatus changes the host's provision status with update, without waiting for the write. Tracking status must never get in the way of a boot, so a failure is only logged
+func recordStatus(db store.Store, host *model.Host, update func(s *model.ProvisionStatus, now time.Time)) {
+	uid, node, now := host.UID.String(), host.Name, time.Now().UTC()
+
+	queueStatus(context.Background(), func() {
+		err := writeStatus(db, uid, node, now, func(s *model.ProvisionStatus, now time.Time) error {
+			update(s, now)
+			return nil
+		})
+		if err != nil {
+			log.Warnf("failed to record provision status for %s: %s", node, err)
+		}
+	})
+}
+
+// updateStatus changes the host's provision status with update and waits for the write, behind the ones already recorded. An error from update is returned with nothing written
+func updateStatus(db store.Store, host *model.Host, update func(s *model.ProvisionStatus, now time.Time) error) error {
+	uid, node, now := host.UID.String(), host.Name, time.Now().UTC()
+
+	done := make(chan error, 1)
+	queueStatus(context.Background(), func() { done <- writeStatus(db, uid, node, now, update) })
+	return <-done
+}
+
+// writeStatus writes the status as it was at now with the node's row in the provisioning event, in one transaction. A panic comes back as an error, since nothing recovers one on the writer's goroutine and it would end grendeld
+func writeStatus(db store.Store, uid, node string, now time.Time, update func(s *model.ProvisionStatus, now time.Time) error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic: %v\n%s", r, debug.Stack())
+		}
+	}()
+
+	err = db.UpdateProvisionStatus(uid, events.Provisioning(now), func(status *model.ProvisionStatus) (*model.EventNode, error) {
+		// services running as separate processes each write in their own order, so a write can arrive after one recorded later, and applying it would take the node back a stage
+		if now.Before(status.UpdatedAt) {
+			return nil, errStaleStatus
+		}
 		if status.StartedAt.IsZero() {
 			status.StartedAt = now
 		}
@@ -72,8 +139,12 @@ func updateStatus(db store.Store, host *model.Host, update func(s *model.Provisi
 			status.Stages[status.State] = now
 		}
 
-		return eventNode(host.Name, status), nil
+		return eventNode(node, status), nil
 	})
+	if errors.Is(err, errStaleStatus) {
+		return nil
+	}
+	return err
 }
 
 // eventNode is the node's row in the provisioning event. Every report writes the row, the same state again too, since a node that goes quiet is what counts as stalled

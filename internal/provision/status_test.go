@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -80,6 +81,7 @@ func TestStatusReport(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, http.StatusOK, rec.Code)
 
+		flushStatus(t)
 		s, err := h.DB.LoadProvisionStatus(host.UID.String())
 		require.NoError(t, err)
 		assert.Equal(t, model.ProvisionStateFailed, s.State)
@@ -98,6 +100,7 @@ func TestStatusReport(t *testing.T) {
 		_, err := postStatus(t, h, host, `{"state":"completed"}`)
 		assert.Equal(t, http.StatusForbidden, httpCode(t, err))
 
+		flushStatus(t)
 		_, err = h.DB.LoadProvisionStatus(host.UID.String())
 		assert.ErrorIs(t, err, store.ErrNotFound)
 
@@ -130,6 +133,7 @@ func TestStatusReport(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, loaded.Provision)
 
+		flushStatus(t)
 		s, err := h.DB.LoadProvisionStatus(host.UID.String())
 		require.NoError(t, err)
 		assert.Equal(t, model.ProvisionStateCompleted, s.State)
@@ -178,6 +182,7 @@ func TestStatusStages(t *testing.T) {
 
 	load := func() *model.ProvisionStatus {
 		t.Helper()
+		flushStatus(t)
 		s, err := h.DB.LoadProvisionStatus(uid)
 		require.NoError(t, err)
 		return s
@@ -221,6 +226,7 @@ func TestStatusStages(t *testing.T) {
 
 	ns, err := nodeset.NewNodeSet(host.Name)
 	require.NoError(t, err)
+	flushStatus(t)
 	list, err := h.DB.ProvisionStatuses(ns)
 	require.NoError(t, err)
 	require.Len(t, list, 1)
@@ -228,6 +234,7 @@ func TestStatusStages(t *testing.T) {
 
 	// the status goes with the node
 	require.NoError(t, h.DB.DeleteHosts(ns))
+	flushStatus(t)
 	list, err = h.DB.ProvisionStatuses(nil)
 	require.NoError(t, err)
 	assert.Empty(t, list)
@@ -259,6 +266,7 @@ func TestCompleteRecordsStatus(t *testing.T) {
 			host := statusHost(t, h, true)
 			require.NoError(t, complete(t, h, host, tc.query))
 
+			flushStatus(t)
 			s, err := h.DB.LoadProvisionStatus(host.UID.String())
 			require.NoError(t, err)
 			assert.Equal(t, model.ProvisionStateCompleted, s.State)
@@ -280,6 +288,7 @@ func TestCompleteRecordsStatus(t *testing.T) {
 		got, err := h.DB.LoadHostFromID(host.UID.String())
 		require.NoError(t, err)
 		assert.True(t, got.Provision, "a rejected request changes nothing")
+		flushStatus(t)
 		_, err = h.DB.LoadProvisionStatus(host.UID.String())
 		assert.Error(t, err, "no status is recorded")
 	})
@@ -364,6 +373,7 @@ func TestStatusFacts(t *testing.T) {
 	_, err = postStatus(t, h, host, `{"state":"booting","facts":{"os.image_version":"2026.11.4","slurm.version":"24.05"}}`)
 	require.NoError(t, err)
 
+	flushStatus(t)
 	s, err := h.DB.LoadProvisionStatus(host.UID.String())
 	require.NoError(t, err)
 	assert.Equal(t, "rocky", s.Facts["os.id"], "a later report keeps the facts it doesn't mention")
@@ -388,6 +398,7 @@ func TestStatusRecordsImage(t *testing.T) {
 	h.recordStage(host, model.ProvisionStateIPXE, image)
 	h.recordStage(host, model.ProvisionStateConfig, &model.BootImage{Name: "other", Version: "9"})
 
+	flushStatus(t)
 	s, err := h.DB.LoadProvisionStatus(host.UID.String())
 	require.NoError(t, err)
 	assert.Equal(t, "frosty", s.BootImage, "the image is the one sent with the iPXE script")
@@ -411,6 +422,7 @@ func TestProvisionEvent(t *testing.T) {
 
 	provisionings := func() model.EventList {
 		t.Helper()
+		flushStatus(t)
 		list, err := h.DB.Events(model.EventFilter{Kind: model.EventKindProvision})
 		require.NoError(t, err)
 		return list
@@ -443,6 +455,7 @@ func TestProvisionEvent(t *testing.T) {
 	assert.NotNil(t, list[0].EndedAt)
 
 	// the node's row carries what it reported, so the events page can say why it failed
+	flushStatus(t)
 	event, err := h.DB.LoadEvent(list[0].ID)
 	require.NoError(t, err)
 	for _, n := range event.Nodes {
@@ -468,4 +481,95 @@ func TestProvisionEvent(t *testing.T) {
 	assert.Equal(t, model.EventStateRunning, list[0].State)
 	assert.Equal(t, model.EventCounts{Total: 1, Running: 1}, list[0].Counts)
 	assert.Equal(t, model.EventStateDone, list[1].State)
+}
+
+// gatedStore holds every status write until its gate is closed
+type gatedStore struct {
+	store.Store
+	gate chan struct{}
+}
+
+func (g *gatedStore) UpdateProvisionStatus(uid string, open *model.Event, update func(status *model.ProvisionStatus) (*model.EventNode, error)) error {
+	<-g.gate
+	return g.Store.UpdateProvisionStatus(uid, open, update)
+}
+
+func TestRecordingDoesNotWaitForTheDatabase(t *testing.T) {
+	db := &gatedStore{Store: newTestDB(t), gate: make(chan struct{})}
+	h := &Handler{DB: db}
+	host := statusHost(t, h, true)
+	// a failure before the gate opens must not leave the writer stuck for the tests that follow
+	release := sync.OnceFunc(func() { close(db.gate) })
+	t.Cleanup(release)
+
+	recorded := make(chan struct{})
+	go func() {
+		RecordPXE(db, host)
+		h.recordStage(host, model.ProvisionStateIPXE, nil)
+		h.recordStage(host, model.ProvisionStateConfig, nil)
+		close(recorded)
+	}()
+	select {
+	case <-recorded:
+	case <-time.After(5 * time.Second):
+		t.Fatal("recording a status waited for the database")
+	}
+
+	release()
+	flushStatus(t)
+	s, err := db.LoadProvisionStatus(host.UID.String())
+	require.NoError(t, err)
+	assert.Equal(t, model.ProvisionStateConfig, s.State, "the writes land in the order they were recorded")
+	assert.Len(t, s.Stages, 3)
+	assert.False(t, s.Stages[model.ProvisionStatePXE].After(s.Stages[model.ProvisionStateIPXE]), "each stage keeps the time it was recorded at")
+	assert.False(t, s.Stages[model.ProvisionStateIPXE].After(s.Stages[model.ProvisionStateConfig]))
+}
+
+// panicStore panics on its first status write
+type panicStore struct {
+	store.Store
+	panicked bool
+}
+
+func (p *panicStore) UpdateProvisionStatus(uid string, open *model.Event, update func(status *model.ProvisionStatus) (*model.EventNode, error)) error {
+	if !p.panicked {
+		p.panicked = true
+		panic("boom")
+	}
+	return p.Store.UpdateProvisionStatus(uid, open, update)
+}
+
+func TestStatusWriteSurvivesPanic(t *testing.T) {
+	db := &panicStore{Store: newTestDB(t)}
+	h := &Handler{DB: db}
+	host := statusHost(t, h, true)
+
+	err := updateStatus(db, host, func(s *model.ProvisionStatus, now time.Time) error { return nil })
+	require.ErrorContains(t, err, "boom", "the caller waiting on the write is told, rather than left waiting")
+
+	h.recordStage(host, model.ProvisionStateIPXE, nil)
+	flushStatus(t)
+	s, err := db.LoadProvisionStatus(host.UID.String())
+	require.NoError(t, err)
+	assert.Equal(t, model.ProvisionStateIPXE, s.State, "the writer carries on with the writes behind it")
+}
+
+func TestStaleStatusIsNotWritten(t *testing.T) {
+	h := &Handler{DB: newTestDB(t)}
+	host := statusHost(t, h, true)
+	set := func(state model.ProvisionState) func(*model.ProvisionStatus, time.Time) error {
+		return func(s *model.ProvisionStatus, now time.Time) error {
+			s.State = state
+			return nil
+		}
+	}
+
+	later := time.Now().UTC()
+	require.NoError(t, writeStatus(h.DB, host.UID.String(), host.Name, later, set(model.ProvisionStateIPXE)))
+	require.NoError(t, writeStatus(h.DB, host.UID.String(), host.Name, later.Add(-time.Second), set(model.ProvisionStatePXE)))
+
+	s, err := h.DB.LoadProvisionStatus(host.UID.String())
+	require.NoError(t, err)
+	assert.Equal(t, model.ProvisionStateIPXE, s.State, "a write recorded before the stored status does not take the node back")
+	assert.NotContains(t, s.Stages, model.ProvisionStatePXE)
 }

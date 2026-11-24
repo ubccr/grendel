@@ -14,6 +14,7 @@ import (
 
 	"github.com/ubccr/grendel/cmd/shared"
 	"github.com/ubccr/grendel/internal/events"
+	"github.com/ubccr/grendel/internal/provision"
 	"github.com/ubccr/grendel/internal/settings"
 	"golang.org/x/sync/errgroup"
 )
@@ -110,5 +111,14 @@ func run(ctx context.Context, svcs []*Service) error {
 		return nil
 	})
 
-	return g.Wait()
+	err := g.Wait()
+
+	// statuses are written behind the requests that recorded them, and the database closes once this returns
+	fctx, stop := context.WithTimeout(context.Background(), shutdownTimeout())
+	defer stop()
+	if ferr := provision.FlushStatus(fctx); ferr != nil {
+		shared.Log.Warnf("provision statuses still waiting to be written were lost: %s", ferr)
+	}
+
+	return err
 }

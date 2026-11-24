@@ -34,6 +34,14 @@ func newTestDB(t *testing.T) store.Store {
 	return db
 }
 
+func flushStatus(t *testing.T) {
+	t.Helper()
+
+	if err := FlushStatus(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func newTestTemplates(t *testing.T) *render.Set {
 	t.Helper()
 
