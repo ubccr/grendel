@@ -51,7 +51,7 @@ var (
 	statusWriter sync.Once
 )
 
-// queueStatus hands fn to the one goroutine that writes statuses, so they reach the database in the order they were recorded. The database takes one write at a time, and a burst of nodes would otherwise hold up every DHCP offer and boot response, and any other write, behind the status writes of the others
+// queueStatus hands fn to the one goroutine that writes statuses, so they are written in the order they were recorded. The database takes one write at a time, and a burst of nodes would otherwise hold every DHCP offer, boot response and other write behind their status writes
 func queueStatus(ctx context.Context, fn func()) error {
 	statusWriter.Do(func() {
 		go func() {
@@ -108,8 +108,9 @@ func updateStatus(db store.Store, host *model.Host, update func(s *model.Provisi
 	return <-done
 }
 
-// writeStatus writes the status as it was at now with the node's row in the provisioning event, in one transaction. A panic comes back as an error, since nothing recovers one on the writer's goroutine and it would end grendeld
+// writeStatus writes the status as it was at now with the node's row in the provisioning event, in one transaction
 func writeStatus(db store.Store, uid, node string, now time.Time, update func(s *model.ProvisionStatus, now time.Time) error) (err error) {
+	// nothing else recovers a panic on the writer's goroutine, where it would end grendeld
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("panic: %v\n%s", r, debug.Stack())
@@ -117,7 +118,7 @@ func writeStatus(db store.Store, uid, node string, now time.Time, update func(s 
 	}()
 
 	err = db.UpdateProvisionStatus(uid, events.Provisioning(now), func(status *model.ProvisionStatus) (*model.EventNode, error) {
-		// services running as separate processes each write in their own order, so a write can arrive after one recorded later, and applying it would take the node back a stage
+		// separate grendeld processes each write in their own order, so a write can arrive after a later one, and applying it would take the node back a stage
 		if now.Before(status.UpdatedAt) {
 			return nil, errStaleStatus
 		}
@@ -325,7 +326,7 @@ func (h *Handler) Beacon(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusNotFound, "")
 	}
 
-	return c.File(filepath.Join(dir, "grendel-beacon-"+arch))
+	return serveFile(c, filepath.Join(dir, "grendel-beacon-"+arch))
 }
 
 func peerAddr(r *http.Request) (netip.Addr, error) {

@@ -211,7 +211,7 @@ func (h *Handler) File(c echo.Context) error {
 	log.Infof("Got request for file %q from host %s %s", fileType, host.Name, c.RealIP())
 
 	if fileType == "liveimg" {
-		return c.File(bootImage.LiveImage)
+		return serveFile(c, bootImage.LiveImage)
 	}
 
 	// a signature is served from beside the file it signs
@@ -223,7 +223,7 @@ func (h *Handler) File(c echo.Context) error {
 	if isSig {
 		filePath += ".sig"
 	}
-	return c.File(filePath)
+	return serveFile(c, filePath)
 }
 
 // imagePath is where the boot file the image serves as name is on disk for host
@@ -445,7 +445,7 @@ func (h *Handler) Onie(c echo.Context) error {
 
 	switch onie.Operation {
 	case OnieUpdate:
-		return c.File(onie.UpdaterFilePath())
+		return serveFile(c, onie.UpdaterFilePath())
 	case OnieInstall:
 		data := map[string]any{
 			"bootimage":  bootImage,
@@ -457,7 +457,7 @@ func (h *Handler) Onie(c echo.Context) error {
 		if err != nil {
 			return echo.NewHTTPError(http.StatusNotFound, "")
 		}
-		return c.File(kernel)
+		return serveFile(c, kernel)
 	}
 
 	return echo.NewHTTPError(http.StatusBadRequest, "Invalid ONIE operation")

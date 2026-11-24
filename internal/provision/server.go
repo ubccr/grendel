@@ -152,7 +152,9 @@ func (s *Server) Serve(defaultImageName string) error {
 
 	if len(s.RepoDir) > 0 {
 		log.Infof("Using repo dir: %s", s.RepoDir)
-		e.Static("/repo", s.RepoDir)
+		repo := serveRepo(s.RepoDir)
+		e.GET(repoPrefix, repo)
+		e.GET(repoPrefix+"/*", repo)
 	}
 
 	if len(s.TemplatesDir) > 0 {

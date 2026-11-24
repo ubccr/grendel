@@ -483,7 +483,6 @@ func TestProvisionEvent(t *testing.T) {
 	assert.Equal(t, model.EventStateDone, list[1].State)
 }
 
-// gatedStore holds every status write until its gate is closed
 type gatedStore struct {
 	store.Store
 	gate chan struct{}
@@ -525,7 +524,6 @@ func TestRecordingDoesNotWaitForTheDatabase(t *testing.T) {
 	assert.False(t, s.Stages[model.ProvisionStateIPXE].After(s.Stages[model.ProvisionStateConfig]))
 }
 
-// panicStore panics on its first status write
 type panicStore struct {
 	store.Store
 	panicked bool
