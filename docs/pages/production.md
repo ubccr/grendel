@@ -5,9 +5,9 @@ The following are tips for deploying Grendel in a production environment.
 ## CLI
 
 Grendel installs two binaries. `grendeld` is the server: it runs the
-services. `grendel` is the command
-line client for everything else — nodes, images, users, roles, BMCs — and reaches
-a running server over the API, either the unix socket or a TCP endpoint.
+services. `grendel` is the command line client for everything else — nodes,
+images, users, roles, BMCs — and reaches a running server over the API, either
+the unix socket or a TCP endpoint.
 
 Only `grendeld` has to live on the provisioning host. `grendel` needs nothing
 but a path to the API, so it can be installed anywhere administrators work.

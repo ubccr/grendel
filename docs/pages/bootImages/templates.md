@@ -21,21 +21,23 @@ Kickstart and other provision templates are rendered through Go text templates. 
 After editing a template, print what a node would be sent without booting it:
 
 ```
-grendel node render cpn-01 kickstart
-grendel node render cpn-[01-04] ipxe --arch aarch64
-grendel node render cpn-01 ipxe --arch all
+grendel node render cpn-a01-01 kickstart
+grendel node render cpn-a01-[01-04] ipxe --arch aarch64
+grendel node render cpn-a01-01 ipxe --arch all
 ```
 
-The template is `ipxe`, `kickstart`, `user_data`, `meta_data`, `butane`, `ignition` (the Butane template translated to Ignition), `proxmox`, a key of the image's `provision_templates`, or a template file name. Templates are read from disk on each run, and one that does not parse is reported. `--arch` stands in for the arch detected during a PXE boot on nodes with no arch set, and `--arch all` renders such a node once as `x86_64` and once as `aarch64`. The output holds a working boot token, and whatever secrets the template renders.
+`--arch` stands in for the arch detected during a PXE boot on nodes with no arch set, and `--arch all` renders a node once as `x86_64` and once as `aarch64`.
 
-To check that every node can be served its boot image, run:
+> [!WARNING]
+> The output will contain any secrets rendered in the template and a valid boot token.
+
+To do a more complete boot image check, run:
 
 ```
-grendel node check all --failed
-grendel node check cpn-[01-40] --arch all
+grendel node check all --failed --arch x86_64
 ```
 
-This prints a table with a row per node, or per node and arch with `--arch all`. It reads the kernel and initrds at the paths rendered for each node, and renders the iPXE script and every template in the image's `provision_templates`. Files are read on the machine the API runs on. The command exits non-zero when any node fails.
+It verifies the kernel and initrds exist at the paths rendered for each node, and renders the iPXE script and every template in the image's `provision_templates`.
 
 ## Ubuntu
 
