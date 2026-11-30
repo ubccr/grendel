@@ -46,23 +46,22 @@ var (
 				return apiclient.NewApiError(err)
 			}
 
+			matched, err := inSection(res, listSection)
+			if err != nil {
+				return err
+			}
 			var shown []client.ListingSectionsItemOptionsItem
-			for _, section := range res.Sections {
-				if listSection != "" && !strings.EqualFold(section.ID.Value, listSection) {
+			for _, o := range matched {
+				if listSource != "" && o.Source.Value != listSource {
 					continue
 				}
-				for _, o := range section.Options {
-					if listSource != "" && o.Source.Value != listSource {
-						continue
-					}
-					if listPending && !o.Pending.Value {
-						continue
-					}
-					if listChanged && !isSet(o) {
-						continue
-					}
-					shown = append(shown, o)
+				if listPending && !o.Pending.Value {
+					continue
 				}
+				if listChanged && !isSet(o) {
+					continue
+				}
+				shown = append(shown, o)
 			}
 			if listJSON {
 				return shared.OutputJSON(shown)
@@ -79,23 +78,70 @@ var (
 		},
 	}
 
+	describeSection string
+	describeTable   *shared.TableFlags
+	describeColumns = []shared.Column{
+		{Name: "Key"},
+		{Name: "Summary"},
+		{Name: "Help", MinWidth: 24},
+		{Name: "Accepts"},
+		{Name: "Default"},
+		{Name: "Value"},
+		{Name: "Source"},
+		{Name: "Applies"},
+		{Name: "State"},
+		{Name: "Set with"},
+	}
 	describeCmd = &cobra.Command{
-		Use:   "describe <key>",
-		Short: "Explain a setting: what it does, what it accepts and how it is set",
-		Args:  cobra.ExactArgs(1),
+		Use:   "describe [key]...",
+		Short: "Explain settings: what they do, what they accept and how they are set",
+		Long:  "Explain settings: what they do, what they accept and how they are set. With no keys and no --section, every setting is described.",
+		Example: `  grendel config describe dns.ttl events.retention
+  grendel config describe --section provision.beacon`,
 		RunE: func(command *cobra.Command, args []string) error {
 			res, err := apiclient.API.GETV1Settings(command.Context(), client.GETV1SettingsParams{})
 			if err != nil {
 				return apiclient.NewApiError(err)
 			}
-			for _, o := range options(res) {
-				if o.Key.Value != args[0] {
+
+			all := options(res)
+			var shown []client.ListingSectionsItemOptionsItem
+			seen := map[string]bool{}
+			add := func(o client.ListingSectionsItemOptionsItem) {
+				if !seen[o.Key.Value] {
+					seen[o.Key.Value] = true
+					shown = append(shown, o)
+				}
+			}
+
+			var unknown []string
+			for _, key := range args {
+				i := slices.IndexFunc(all, func(o client.ListingSectionsItemOptionsItem) bool { return o.Key.Value == key })
+				if i < 0 {
+					unknown = append(unknown, key)
 					continue
 				}
-				describe(o, res.ConfigFile.Value)
-				return nil
+				add(all[i])
 			}
-			return fmt.Errorf("unknown setting %s", args[0])
+			if len(unknown) > 0 {
+				return fmt.Errorf("unknown setting %s", strings.Join(unknown, ", "))
+			}
+			if describeSection != "" || len(args) == 0 {
+				matched, err := inSection(res, describeSection)
+				if err != nil {
+					return err
+				}
+				for _, o := range matched {
+					add(o)
+				}
+			}
+
+			t := describeTable.Table()
+			for _, o := range shown {
+				t.AppendRow(describeRow(o, res.ConfigFile.Value)...)
+			}
+			t.Print()
+			return nil
 		},
 	}
 
@@ -205,11 +251,14 @@ var (
 
 func init() {
 	listTable = shared.RegisterTableFlags(listCmd, listColumns)
-	listCmd.Flags().StringVar(&listSection, "section", "", "only this section, such as dhcp or bmc")
+	listCmd.Flags().StringVar(&listSection, "section", "", "only this section or the settings under a key, such as dhcp or provision.beacon")
 	listCmd.Flags().StringVar(&listSource, "source", "", "only settings whose value comes from: default, database, file, env or flag")
 	listCmd.Flags().BoolVar(&listPending, "pending", false, "only settings waiting for a restart")
 	listCmd.Flags().BoolVar(&listChanged, "changed", false, "only settings that are not at their default")
 	listCmd.Flags().BoolVar(&listJSON, "json", false, "print everything known about each setting as JSON")
+
+	describeTable = shared.RegisterTableFlags(describeCmd, describeColumns, "Set with")
+	describeCmd.Flags().StringVar(&describeSection, "section", "", "also describe this section or the settings under a key, such as dhcp or provision.beacon")
 
 	configCmd.AddCommand(listCmd, getCmd, describeCmd, setCmd, unsetCmd)
 	shared.Root.AddCommand(configCmd)
@@ -221,6 +270,31 @@ func options(res *client.Listing) []client.ListingSectionsItemOptionsItem {
 		out = append(out, section.Options...)
 	}
 	return out
+}
+
+// inSection returns the options of the section named, or failing that the options under it as a key prefix. An empty section returns every option.
+func inSection(res *client.Listing, section string) ([]client.ListingSectionsItemOptionsItem, error) {
+	var out []client.ListingSectionsItemOptionsItem
+	var ids []string
+	for _, s := range res.Sections {
+		ids = append(ids, s.ID.Value)
+		whole := section == "" || strings.EqualFold(s.ID.Value, section)
+		for _, o := range s.Options {
+			if whole || underKey(o.Key.Value, section) {
+				out = append(out, o)
+			}
+		}
+	}
+	if section != "" && len(out) == 0 {
+		return nil, fmt.Errorf("no section or setting matches %s, sections are: %s", section, strings.Join(ids, ", "))
+	}
+	return out, nil
+}
+
+// underKey matches whole dotted segments, so provision.beacon takes in provision.beacon.dir but not provision.beacon_x.
+func underKey(key, prefix string) bool {
+	prefix = strings.ToLower(strings.TrimSuffix(prefix, "."))
+	return key == prefix || strings.HasPrefix(key, prefix+".")
 }
 
 func isSet(o client.ListingSectionsItemOptionsItem) bool {
@@ -265,30 +339,28 @@ func state(o client.ListingSectionsItemOptionsItem) string {
 	return strings.Join(states, "; ")
 }
 
-func describe(o client.ListingSectionsItemOptionsItem, configFile string) {
-	fmt.Printf("%s\n%s\n\n%s\n\n", o.Key.Value, o.Summary.Value, o.Help.Value)
-
-	kind := o.Kind.Value
+// describeRow lines up with describeColumns
+func describeRow(o client.ListingSectionsItemOptionsItem, configFile string) []string {
+	help := o.Help.Value
+	accepts := o.Kind.Value
 	if len(o.Enum) > 0 {
-		kind = "one of " + strings.Join(o.Enum, ", ")
+		accepts = "one of " + strings.Join(o.Enum, ", ")
 	}
 	if o.Unit.Value != "" {
-		kind += ", in " + o.Unit.Value
+		accepts += ", in " + o.Unit.Value
 	}
-	fmt.Printf("  %-10s %s\n", "Accepts", kind)
 	for _, f := range o.Fields {
-		fmt.Printf("  %-10s   %s (%s) %s\n", "", f.Name.Value, f.Kind.Value, f.Help.Value)
+		accepts += fmt.Sprintf("\n%s (%s)", f.Name.Value, f.Kind.Value)
+		help += fmt.Sprintf("\n%s: %s", f.Name.Value, f.Help.Value)
 	}
+
+	def := ""
 	if !o.Secret.Value {
-		fmt.Printf("  %-10s %s\n", "Default", orEmpty(apiclient.Text(o.Default)))
-		fmt.Printf("  %-10s %s (from the %s)\n", "Value", orEmpty(apiclient.Text(o.Value)), o.Source.Value)
-	} else {
-		fmt.Printf("  %-10s %s, never shown\n", "Value", displayValue(o))
+		def = apiclient.Text(o.Default)
 	}
+	applies := "when saved"
 	if o.Apply.Value == "restart" {
-		fmt.Printf("  %-10s after grendeld restarts\n", "Applies")
-	} else {
-		fmt.Printf("  %-10s as soon as it is saved\n", "Applies")
+		applies = "after restart"
 	}
 
 	var ways []string
@@ -305,10 +377,8 @@ func describe(o client.ListingSectionsItemOptionsItem, configFile string) {
 		configFile = "grendel.toml"
 	}
 	ways = append(ways, configFile)
-	fmt.Printf("  %-10s %s\n", "Set with", strings.Join(ways, ", "))
-	if state := state(o); state != "" {
-		fmt.Printf("  %-10s %s\n", "State", state)
-	}
+
+	return []string{o.Key.Value, o.Summary.Value, help, accepts, def, displayValue(o), o.Source.Value, applies, state(o), strings.Join(ways, "\n")}
 }
 
 func orEmpty(s string) string {
