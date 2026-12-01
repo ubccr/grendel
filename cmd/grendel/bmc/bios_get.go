@@ -23,7 +23,7 @@ var (
 		{Name: "Attribute"},
 		{Name: "Value"},
 		{Name: "Pending"},
-		{Name: "Message"},
+		{Name: "Message", Hidden: true},
 	}
 	biosGetCmd = &cobra.Command{
 		Use:   "get <nodeset | all> [attribute]...",
@@ -78,7 +78,7 @@ var (
 )
 
 func init() {
-	biosGetTable = shared.RegisterTableFlags(biosGetCmd, biosGetColumns, "Message")
+	biosGetTable = shared.RegisterTableFlags(biosGetCmd, biosGetColumns)
 	biosGetCmd.Flags().BoolVar(&biosGetPending, "pending", false, "show only attributes with a staged change")
 
 	biosCmd.AddCommand(biosGetCmd)

@@ -24,7 +24,7 @@ var (
 		{Name: "Pending"},
 		{Name: "Mode"},
 		{Name: "Current Boot"},
-		{Name: "Databases"},
+		{Name: "Databases", Hidden: true},
 		{Name: "Message"},
 	}
 	secureBootStatusCmd = &cobra.Command{
@@ -77,7 +77,7 @@ func colorEnabled(on bool) string {
 }
 
 func init() {
-	secureBootStatusTable = shared.RegisterTableFlags(secureBootStatusCmd, secureBootStatusColumns, "Databases")
+	secureBootStatusTable = shared.RegisterTableFlags(secureBootStatusCmd, secureBootStatusColumns)
 
 	secureBootCmd.AddCommand(secureBootStatusCmd)
 }

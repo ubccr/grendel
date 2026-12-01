@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 
@@ -28,7 +29,6 @@ var (
 	listSource  string
 	listPending bool
 	listChanged bool
-	listJSON    bool
 	listTable   *shared.TableFlags
 	listColumns = []shared.Column{
 		{Name: "Key"},
@@ -50,7 +50,7 @@ var (
 			if err != nil {
 				return err
 			}
-			var shown []client.ListingSectionsItemOptionsItem
+			t := listTable.Table()
 			for _, o := range matched {
 				if listSource != "" && o.Source.Value != listSource {
 					continue
@@ -61,16 +61,9 @@ var (
 				if listChanged && !isSet(o) {
 					continue
 				}
-				shown = append(shown, o)
-			}
-			if listJSON {
-				return shared.OutputJSON(shown)
-			}
-
-			t := listTable.Table()
-			for _, o := range shown {
 				t.AppendRow(o.Key.Value, displayValue(o), o.Source.Value, state(o))
 			}
+
 			t.Print()
 
 			warnNotPersistent(res)
@@ -90,7 +83,7 @@ var (
 		{Name: "Source"},
 		{Name: "Applies"},
 		{Name: "State"},
-		{Name: "Set with"},
+		{Name: "Set with", Hidden: true},
 	}
 	describeCmd = &cobra.Command{
 		Use:   "describe [key]...",
@@ -255,9 +248,8 @@ func init() {
 	listCmd.Flags().StringVar(&listSource, "source", "", "only settings whose value comes from: default, database, file, env or flag")
 	listCmd.Flags().BoolVar(&listPending, "pending", false, "only settings waiting for a restart")
 	listCmd.Flags().BoolVar(&listChanged, "changed", false, "only settings that are not at their default")
-	listCmd.Flags().BoolVar(&listJSON, "json", false, "print everything known about each setting as JSON")
 
-	describeTable = shared.RegisterTableFlags(describeCmd, describeColumns, "Set with")
+	describeTable = shared.RegisterTableFlags(describeCmd, describeColumns)
 	describeCmd.Flags().StringVar(&describeSection, "section", "", "also describe this section or the settings under a key, such as dhcp or provision.beacon")
 
 	configCmd.AddCommand(listCmd, getCmd, describeCmd, setCmd, unsetCmd)
@@ -390,7 +382,7 @@ func orEmpty(s string) string {
 
 func warnNotPersistent(res *client.Listing) {
 	if !res.Persistent.Value {
-		fmt.Println("warning: grendeld is using an in-memory database, saved settings are lost when it stops")
+		fmt.Fprintln(os.Stderr, "warning: grendeld is using an in-memory database, saved settings are lost when it stops")
 	}
 }
 

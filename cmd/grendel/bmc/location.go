@@ -6,6 +6,7 @@ package bmc
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -123,7 +124,7 @@ On a Dell iDRAC this writes the ServerTopology attributes, and elsewhere the cha
 			t.Print()
 
 			if locationDryRun {
-				fmt.Println("\ndry run, nothing was written")
+				fmt.Fprintln(os.Stderr, "\ndry run, nothing was written")
 			}
 
 			return summaryLine(summary(res.Summary))

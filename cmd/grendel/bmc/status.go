@@ -22,21 +22,21 @@ var (
 		{Name: "Node"},
 		{Name: "State"},
 		{Name: "Message"},
-		{Name: "Host Name"},
+		{Name: "Host Name", Hidden: true},
 		{Name: "Power Status"},
 		{Name: "Serial"},
 		{Name: "BIOS Version"},
-		{Name: "Manufacturer"},
+		{Name: "Manufacturer", Hidden: true},
 		{Name: "Model"},
 		{Name: "Health"},
-		{Name: "Locate LED"},
-		{Name: "Asset Tag"},
-		{Name: "Location"},
-		{Name: "CPU"},
-		{Name: "Memory"},
-		{Name: "Boot Order"},
-		{Name: "Boot Next"},
-		{Name: "OEM"},
+		{Name: "Locate LED", Hidden: true},
+		{Name: "Asset Tag", Hidden: true},
+		{Name: "Location", Hidden: true},
+		{Name: "CPU", Hidden: true},
+		{Name: "Memory", Hidden: true},
+		{Name: "Boot Order", Hidden: true},
+		{Name: "Boot Next", Hidden: true},
+		{Name: "OEM", Hidden: true},
 	}
 
 	statusCmd = &cobra.Command{
@@ -108,7 +108,7 @@ func bmcStatus(command *cobra.Command, selection string) (*client.BmcResponseMod
 }
 
 func init() {
-	statusTable = shared.RegisterTableFlags(statusCmd, statusColumns, "Host Name", "Manufacturer", "Locate LED", "Asset Tag", "Location", "CPU", "Memory", "Boot Order", "Boot Next", "OEM")
+	statusTable = shared.RegisterTableFlags(statusCmd, statusColumns)
 
 	bmcCmd.AddCommand(statusCmd)
 }

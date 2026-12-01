@@ -22,9 +22,9 @@ var (
 		{Name: "Created"},
 		{Name: "Severity"},
 		{Name: "Message"},
-		{Name: "Message ID"},
-		{Name: "Sensor"},
-		{Name: "Resolution"},
+		{Name: "Message ID", Hidden: true},
+		{Name: "Sensor", Hidden: true},
+		{Name: "Resolution", Hidden: true},
 	}
 	selListCmd = &cobra.Command{
 		Use:     "list <nodeset | all>",
@@ -87,7 +87,7 @@ func colorSeverity(severity string) string {
 }
 
 func init() {
-	selListTable = shared.RegisterTableFlags(selListCmd, selListColumns, "Message ID", "Sensor", "Resolution")
+	selListTable = shared.RegisterTableFlags(selListCmd, selListColumns)
 	selListCmd.Flags().IntVar(&selListLimit, "limit", 50, "show only this many entries per node, the ones the BMC lists first, which is the newest on most BMCs. 0 reads the whole log and sorts it newest first")
 
 	selCmd.AddCommand(selListCmd)

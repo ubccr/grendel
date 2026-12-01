@@ -6,6 +6,7 @@ package bmc
 
 import (
 	"fmt"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -75,7 +76,7 @@ var (
 			t.Print()
 			failed.print()
 
-			fmt.Printf("\n%d attribute(s) differ across %d node(s)\n", len(names), len(nodes))
+			fmt.Fprintf(os.Stderr, "\n%d attribute(s) differ across %d node(s)\n", len(names), len(nodes))
 			return summaryLine(summary(res.Summary))
 		},
 	}

@@ -23,14 +23,14 @@ var (
 		{Name: "Node"},
 		{Name: "State"},
 		{Name: "Database"},
-		{Name: "ID"},
+		{Name: "ID", Hidden: true},
 		{Name: "Kind"},
 		{Name: "Subject"},
 		{Name: "Issuer"},
 		{Name: "Expires"},
 		{Name: "Fingerprint"},
-		{Name: "Owner"},
-		{Name: "Message"},
+		{Name: "Owner", Hidden: true},
+		{Name: "Message", Hidden: true},
 	}
 	secureBootKeysCmd = &cobra.Command{
 		Use:   "keys <nodeset | all> [PK | KEK | db | dbx]...",
@@ -118,7 +118,7 @@ func hashKind(typ string) string {
 }
 
 func init() {
-	secureBootKeysTable = shared.RegisterTableFlags(secureBootKeysCmd, secureBootKeysColumns, "ID", "Owner", "Message")
+	secureBootKeysTable = shared.RegisterTableFlags(secureBootKeysCmd, secureBootKeysColumns)
 	secureBootKeysCmd.Flags().BoolVar(&secureBootKeysDefaults, "defaults", false, "also list the factory default databases, such as dbDefault")
 	secureBootKeysCmd.Flags().BoolVar(&secureBootKeysFull, "full", false, "show whole fingerprints instead of the first 16 digits")
 	secureBootKeysCmd.ValidArgsFunction = func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {

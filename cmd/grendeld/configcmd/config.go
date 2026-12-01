@@ -111,7 +111,7 @@ Entries of provision.extra_vars are skipped unless named with --entry, since it 
 				return err
 			}
 
-			t := shared.NewTable([]shared.Column{{Name: "Key"}, {Name: "Value"}, {Name: "Action"}, {Name: "Description"}}, nil)
+			t := shared.NewTable([]shared.Column{{Name: "Key"}, {Name: "Value"}, {Name: "Action"}, {Name: "Description"}})
 			for _, item := range plan.Items {
 				action := "skip"
 				if item.Action == settings.ImportReady {

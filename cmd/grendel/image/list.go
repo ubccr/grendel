@@ -21,7 +21,7 @@ var (
 		{Name: "Name"},
 		{Name: "Version"},
 		{Name: "Kernel"},
-		{Name: "Command Line", MinWidth: 10},
+		{Name: "Command Line", MinWidth: 10, Hidden: true},
 		{Name: "Initrd"},
 		{Name: "Provision Templates"},
 		{Name: "Verify"},
@@ -64,7 +64,7 @@ var (
 )
 
 func init() {
-	listTable = shared.RegisterTableFlags(listCmd, listColumns, "Command Line")
+	listTable = shared.RegisterTableFlags(listCmd, listColumns)
 
 	imageCmd.AddCommand(listCmd)
 }

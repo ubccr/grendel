@@ -28,7 +28,7 @@ var (
 		{Name: "Allowed"},
 		{Name: "Default"},
 		{Name: "Flags"},
-		{Name: "Help"},
+		{Name: "Help", Hidden: true},
 	}
 	biosDescribeCmd = &cobra.Command{
 		Use:   "describe <node> [attribute]...",
@@ -138,7 +138,7 @@ func attributeFlags(attr client.BmcResponseModelBmcBiosRegistryResultsItemDataAt
 }
 
 func init() {
-	biosDescribeTable = shared.RegisterTableFlags(biosDescribeCmd, biosDescribeColumns, "Help")
+	biosDescribeTable = shared.RegisterTableFlags(biosDescribeCmd, biosDescribeColumns)
 	biosDescribeCmd.Flags().StringVar(&biosDescribeSearch, "search", "", "show only attributes whose name, display name or help mentions this text")
 
 	biosCmd.AddCommand(biosDescribeCmd)

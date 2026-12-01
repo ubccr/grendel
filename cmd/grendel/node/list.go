@@ -22,9 +22,9 @@ var (
 		{Name: "Firmware"},
 		{Name: "Arch"},
 		{Name: "Boot Image"},
-		{Name: "IP"},
-		{Name: "FQDN"},
-		{Name: "MAC"},
+		{Name: "IP", Hidden: true},
+		{Name: "FQDN", Hidden: true},
+		{Name: "MAC", Hidden: true},
 		{Name: "Tags", MinWidth: 10},
 	}
 
@@ -77,7 +77,7 @@ var (
 )
 
 func init() {
-	listTable = shared.RegisterTableFlags(listCmd, listColumns, "IP", "FQDN", "MAC")
+	listTable = shared.RegisterTableFlags(listCmd, listColumns)
 
 	nodeCmd.AddCommand(listCmd)
 }

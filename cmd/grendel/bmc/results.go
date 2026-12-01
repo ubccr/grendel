@@ -6,6 +6,7 @@ package bmc
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -62,7 +63,7 @@ type summary struct {
 
 // summaryLine reports the run and returns the error that makes the command exit non-zero. A bmc route answers 200 for a completed run even when every node in it failed, so the exit code is what a script has to go on
 func summaryLine(s summary) error {
-	fmt.Printf("\n%d node(s): %d succeeded, %d failed in %s\n",
+	fmt.Fprintf(os.Stderr, "\n%d node(s): %d succeeded, %d failed in %s\n",
 		s.Total, s.Succeeded, s.Failed,
 		(time.Duration(s.DurationMs) * time.Millisecond).Round(time.Millisecond))
 
@@ -84,9 +85,9 @@ func (f failures) print() {
 	if len(f) == 0 {
 		return
 	}
-	fmt.Println("\nFailed:")
+	fmt.Fprintln(os.Stderr, "\nFailed:")
 	for _, line := range f {
-		fmt.Println("  " + text.FgHiRed.Sprint(line))
+		fmt.Fprintln(os.Stderr, "  "+text.FgHiRed.Sprint(line))
 	}
 }
 

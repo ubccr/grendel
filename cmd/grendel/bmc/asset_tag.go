@@ -155,11 +155,11 @@ func runAssetTag(command *cobra.Command, selection string, req *client.BmcAssetT
 		}
 		if len(unused) > 0 {
 			slices.Sort(unused)
-			fmt.Printf("\n%d of %d CSV row(s) went to no node: %s\n", len(unused), len(rows), strings.Join(unused, ", "))
+			fmt.Fprintf(os.Stderr, "\n%d of %d CSV row(s) went to no node: %s\n", len(unused), len(rows), strings.Join(unused, ", "))
 		}
 	}
 	if assetTagDryRun {
-		fmt.Println("\ndry run, nothing was written")
+		fmt.Fprintln(os.Stderr, "\ndry run, nothing was written")
 	}
 
 	return summaryLine(summary(res.Summary))

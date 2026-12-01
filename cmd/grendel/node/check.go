@@ -6,6 +6,7 @@ package node
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -98,8 +99,9 @@ The Files and Templates columns count how many were readable and rendered out of
 				)
 			}
 
-			if failed == 0 && checkFailed {
-				fmt.Printf("all %d nodes ok\n", len(res.Nodes))
+			// an empty table says nothing to a person, but csv, tsv and json still owe a script a header or an empty array
+			if failed == 0 && checkFailed && (t.Format() == "table" || t.Format() == "plain") {
+				fmt.Fprintf(os.Stderr, "all %d nodes ok\n", len(res.Nodes))
 				return nil
 			}
 
