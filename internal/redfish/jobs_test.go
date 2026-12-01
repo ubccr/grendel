@@ -6,6 +6,7 @@ package redfish
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -69,6 +70,23 @@ func jobFixture(ids []string, refuse ...string) (*fixture, *[]string) {
 	return f, deleted
 }
 
+const (
+	dellJobServicePath   = idracManagerPath + "/Oem/Dell/DellJobService"
+	deleteJobQueueTarget = dellJobServicePath + "/Actions/DellJobService.DeleteJobQueue"
+)
+
+// withDellJobService links the iDRAC manager to a DellJobService the way iDRAC9 does, adding the manager when the fixture has none
+func withDellJobService(f *fixture) {
+	f.tree["/redfish/v1/Managers"] = fmt.Sprintf(`{"@odata.id": "/redfish/v1/Managers", "Members@odata.count": 1, "Members": [{"@odata.id": %q}]}`, idracManagerPath)
+	if f.tree[idracManagerPath] == "" {
+		f.tree[idracManagerPath] = fmt.Sprintf(`{"@odata.id": %q, "@odata.type": "#Manager.v1_5_0.Manager", "Id": "iDRAC.Embedded.1", "Name": "Manager"}`, idracManagerPath)
+	}
+	f.tree[idracManagerPath] = strings.Replace(f.tree[idracManagerPath], `"Id": "iDRAC.Embedded.1",`,
+		fmt.Sprintf(`"Id": "iDRAC.Embedded.1", "Links": {"Oem": {"Dell": {"DellJobService": {"@odata.id": %q}}}},`, dellJobServicePath), 1)
+	f.tree[dellJobServicePath] = fmt.Sprintf(`{"@odata.id": %q, "Id": "DellJobService", "Actions": {"#DellJobService.DeleteJobQueue": {"target": %q}}}`, dellJobServicePath, deleteJobQueueTarget)
+	f.tree[deleteJobQueueTarget] = `{}`
+}
+
 func clearJobs(t *testing.T, f *fixture, req ClearJobsRequest) NodeResult[Ack] {
 	t.Helper()
 
@@ -85,6 +103,63 @@ func TestClearAllJobs(t *testing.T) {
 	assert.True(t, r.Success, "message was: %s", r.Message)
 	assert.Equal(t, "cleared 2 job(s)", r.Message)
 	assert.ElementsMatch(t, []string{jobServicePath + "/Jobs/JID_1", jobServicePath + "/Jobs/JID_2"}, *deleted)
+}
+
+func TestClearAllJobsUsesDellJobQueue(t *testing.T) {
+	f, deleted := jobFixture([]string{"JID_1", "JID_2"})
+	withDellJobService(f)
+
+	r := clearJobs(t, f, ClearJobsRequest{All: true})
+
+	assert.True(t, r.Success, "message was: %s", r.Message)
+	assert.Equal(t, "cleared 2 job(s)", r.Message)
+	assert.Empty(t, *deleted)
+	assert.Equal(t, []map[string]any{{"JobID": "JID_CLEARALL"}}, f.written(http.MethodPost, deleteJobQueueTarget))
+}
+
+func TestClearAllJobsDellEmptyQueue(t *testing.T) {
+	f, _ := jobFixture(nil)
+	withDellJobService(f)
+
+	r := clearJobs(t, f, ClearJobsRequest{All: true})
+
+	assert.True(t, r.Success, "message was: %s", r.Message)
+	assert.Equal(t, "no jobs to clear", r.Message)
+	assert.Empty(t, f.written(http.MethodPost, deleteJobQueueTarget))
+}
+
+func TestClearNamedJobsOnDellDeletesEach(t *testing.T) {
+	f, deleted := jobFixture([]string{"JID_1", "JID_2"})
+	withDellJobService(f)
+
+	r := clearJobs(t, f, ClearJobsRequest{IDs: []string{"JID_1"}})
+
+	assert.True(t, r.Success, "message was: %s", r.Message)
+	assert.Equal(t, []string{jobServicePath + "/Jobs/JID_1"}, *deleted)
+	assert.Empty(t, f.written(http.MethodPost, deleteJobQueueTarget))
+}
+
+func TestClearEachStopsWhenContextEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	names := []string{"JID_1", "JID_2", "JID_3", "JID_4", "JID_5"}
+
+	var tried []string
+	_, err := clearEach(ctx, "job(s)", names, func(i int) error {
+		tried = append(tried, names[i])
+		switch i {
+		case 1:
+			return errors.New("refused")
+		case 2:
+			cancel()
+			return context.Canceled
+		}
+		return nil
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, "cleared 1 of 5 job(s), failed on JID_2: refused, stopped with 3 left: context canceled", err.Error())
+	assert.Equal(t, names[:3], tried)
 }
 
 func TestClearAllJobsEmptyQueue(t *testing.T) {

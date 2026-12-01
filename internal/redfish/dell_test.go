@@ -249,13 +249,15 @@ func TestInstallFirmwareClearsTheQueueFirst(t *testing.T) {
 		}
 	}
 
+	withDellJobService(f)
+
 	r := testService(nil).InstallFirmware(context.Background(), idracTarget(f, t),
 		InstallFirmwareRequest{Body: installBody(dell.ApplyUpdateTrue), ClearJobs: true})[0]
 
 	require.True(t, r.Success, "message was: %s", r.Message)
 	assert.Equal(t, "queued firmware update job JID_9", r.Message)
 	require.Len(t, *sent, 2)
-	assert.Equal(t, sentRequest{method: http.MethodDelete, path: jobServicePath + "/Jobs/JID_1"}, sentRequest{method: (*sent)[0].method, path: (*sent)[0].path})
+	assert.Equal(t, sentRequest{method: http.MethodPost, path: deleteJobQueueTarget, body: map[string]any{"JobID": "JID_CLEARALL"}}, (*sent)[0])
 	assert.Equal(t, installTarget, (*sent)[1].path)
 }
 

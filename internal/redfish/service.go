@@ -6,6 +6,7 @@ package redfish
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -163,26 +164,44 @@ func doneWith(format string, args ...any) (*Ack, error) {
 	return &Ack{Note: fmt.Sprintf(format, args...)}, nil
 }
 
-// clearEach attempts every item even after one refuses
-func clearEach(noun string, names []string, clear func(i int) error) (*Ack, error) {
+// clearEach attempts every item even after one refuses, but stops once ctx ends, since every request after that fails without reaching the BMC
+func clearEach(ctx context.Context, noun string, names []string, clear func(i int) error) (*Ack, error) {
 	var (
 		failed   []string
 		firstErr error
+		cleared  int
 	)
 
 	for i, name := range names {
+		if ctx.Err() != nil {
+			break
+		}
 		if err := clear(i); err != nil {
+			// the deadline cut this request off, so it counts with the ones left rather than as a refusal
+			if ctx.Err() != nil {
+				break
+			}
 			log.Debugf("failed to clear %s %s: %s", noun, name, err)
 			failed = append(failed, name)
 			if firstErr == nil {
 				firstErr = err
 			}
+			continue
 		}
+		cleared++
 	}
 
+	left := len(names) - cleared - len(failed)
+	if firstErr == nil && left == 0 {
+		return doneWith("cleared %d %s", len(names), noun)
+	}
+
+	msg := fmt.Sprintf("cleared %d of %d %s", cleared, len(names), noun)
 	if firstErr != nil {
-		return nil, fmt.Errorf("cleared %d of %d %s, failed on %s: %s", len(names)-len(failed), len(names), noun, strings.Join(failed, ", "), errorMessage(firstErr))
+		msg += fmt.Sprintf(", failed on %s: %s", strings.Join(failed, ", "), errorMessage(firstErr))
 	}
-
-	return doneWith("cleared %d %s", len(names), noun)
+	if left > 0 {
+		msg += fmt.Sprintf(", stopped with %d left: %s", left, errorMessage(ctx.Err()))
+	}
+	return nil, errors.New(msg)
 }

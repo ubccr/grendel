@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
@@ -104,6 +105,14 @@ func (s *Service) clearJobsOne(ctx context.Context, t Target, req ClearJobsReque
 		return nil, err
 	}
 
+	if req.All && c.isDell() {
+		target, err := dellDeleteJobQueueTarget(c)
+		if err == nil {
+			return clearDellJobQueue(c, js, target)
+		}
+		log.Debugf("%s: clearing jobs one at a time: %s", t.Name, err)
+	}
+
 	base := jobsCollection(js) + "/"
 
 	var ids, uris []string
@@ -132,10 +141,79 @@ func (s *Service) clearJobsOne(ctx context.Context, t Target, req ClearJobsReque
 		}
 	}
 
-	return clearEach("job(s)", ids, func(i int) error {
+	return clearEach(ctx, "job(s)", ids, func(i int) error {
 		_, err := c.client.Delete(uris[i])
 		return err
 	})
+}
+
+// clearDellJobQueue empties the queue in one request. Deleting jobs one at a time takes an iDRAC a second or more each, so a long queue outlasts bmc.node_timeout
+func clearDellJobQueue(c *conn, js *schemas.JobService, target string) (*Ack, error) {
+	var coll struct {
+		Count   *int              `json:"Members@odata.count"`
+		Members []json.RawMessage `json:"Members"`
+	}
+	if err := c.getJSON(jobsCollection(js), &coll); err != nil {
+		return nil, err
+	}
+
+	n := len(coll.Members)
+	if coll.Count != nil {
+		n = *coll.Count
+	}
+	if n == 0 {
+		return doneWith("no jobs to clear")
+	}
+
+	// JID_CLEARALL_FORCE would also restart the Lifecycle Controller services, which is not what clearing the queue should do
+	res, err := c.client.Post(target, map[string]string{"JobID": "JID_CLEARALL"})
+	schemas.DeferredCleanupHTTPResponse(res)
+	if err != nil {
+		return nil, err
+	}
+
+	return doneWith("cleared %d job(s)", n)
+}
+
+// dellDeleteJobQueueTarget finds the DeleteJobQueue action through the manager's link to the DellJobService, which iDRAC firmware older than the service does not have
+func dellDeleteJobQueueTarget(c *conn) (string, error) {
+	m, err := dellManager(c)
+	if err != nil {
+		return "", err
+	}
+
+	var links struct {
+		Links struct {
+			Oem struct {
+				Dell struct {
+					DellJobService struct {
+						ID string `json:"@odata.id"`
+					}
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(m.RawData, &links); err != nil {
+		return "", fmt.Errorf("reading the manager's links: %w", err)
+	}
+	uri := links.Links.Oem.Dell.DellJobService.ID
+	if uri == "" {
+		return "", errors.New("idrac links no DellJobService")
+	}
+
+	var svc struct {
+		Actions struct {
+			DeleteJobQueue schemas.ActionTarget `json:"#DellJobService.DeleteJobQueue"`
+		}
+	}
+	if err := c.getJSON(uri, &svc); err != nil {
+		return "", err
+	}
+	if svc.Actions.DeleteJobQueue.Target == "" {
+		return "", errors.New("DellJobService declares no DeleteJobQueue action")
+	}
+
+	return svc.Actions.DeleteJobQueue.Target, nil
 }
 
 // jobsCollection is the uri a job named by id is deleted under: the collection link the service advertises, which gofish keeps private, or the usual place when it advertises none

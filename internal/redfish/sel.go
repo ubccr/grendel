@@ -75,7 +75,7 @@ func (s *Service) clearSELOne(ctx context.Context, t Target) (*Ack, error) {
 		names = append(names, l.ID)
 	}
 
-	return clearEach("log service(s)", names, func(i int) error {
+	return clearEach(ctx, "log service(s)", names, func(i int) error {
 		_, err := services[i].ClearLog("")
 		return err
 	})
