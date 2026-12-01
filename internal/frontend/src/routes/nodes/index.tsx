@@ -10,8 +10,9 @@ import { ProvisionStatusBadge, statusesByNode } from "@/components/nodes/provisi
 import TagsList from "@/components/tags";
 import { Card, CardContent } from "@/components/ui/card";
 import { matchesTags } from "@/lib/tags";
-import { provisionState } from "@/lib/provision";
+import { provisionState, stateRank } from "@/lib/provision";
 import { provisionStatusOptions } from "@/lib/queries";
+import { cn } from "@/lib/utils";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { DataTableColumnDef } from "@/components/data-table/features";
@@ -55,15 +56,39 @@ function TableComponent() {
       },
       {
         id: "provision_status",
-        accessorFn: (row) => statusByNode.get(row.name ?? "")?.state ?? "",
+        accessorFn: (row) => statusByNode.get(row.name ?? "")?.state,
         header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
         cell: ({ row }) => (
           <ProvisionStatusBadge status={statusByNode.get(row.original?.name ?? "")} />
         ),
+        // states sort in the order a provision goes through them rather than by name, and nodes that have never provisioned stay at the bottom either way
+        sortFn: (a, b, id) => stateRank(a.getValue<string>(id)) - stateRank(b.getValue<string>(id)),
+        sortUndefined: "last",
         // a whole state matches only that state, so pxe does not also list the nodes at ipxe; anything else typed matches part of a state
         filterFn: (row, columnId, filterValue: string) => {
-          const state = row.getValue<string>(columnId);
+          const state = row.getValue<string | undefined>(columnId) ?? "";
           return provisionState(filterValue) ? state === filterValue : state.includes(filterValue);
+        },
+      },
+      {
+        id: "provision_message",
+        accessorFn: (row) => statusByNode.get(row.name ?? "")?.message ?? "",
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Status Message" />,
+        cell: ({ row, getValue }) => {
+          const message = getValue<string>();
+          if (!message) return null;
+          const failed = row.getValue("provision_status") === "failed";
+          return (
+            <span
+              title={message}
+              className={cn(
+                "block max-w-80 truncate",
+                failed ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {message}
+            </span>
+          );
         },
       },
       {
@@ -154,6 +179,7 @@ function TableComponent() {
           Actions={actions}
           initialVisibility={{
             provision: false,
+            provision_message: false,
             arch: false,
             interfaces_ip: false,
             interfaces_fqdn: false,

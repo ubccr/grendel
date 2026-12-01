@@ -5,6 +5,7 @@ import {
   type ColumnFiltersState,
   type ColumnVisibilityState,
   type DisplayColumnDef,
+  type ExpandedState,
   type RowData,
   type SortingState,
 } from "@tanstack/react-table";
@@ -43,6 +44,8 @@ export type RowTone = "ok" | "warn" | "error";
 export type DataTableTree<TData extends RowData> = {
   getSubRows: (row: TData) => TData[] | undefined;
   groupColumns: string[];
+  // hideCount drops the count of rows beside each group, for groups whose rows are loaded only once opened
+  hideCount?: boolean;
 };
 
 interface DataTableProps<TData extends RowData> {
@@ -70,7 +73,7 @@ interface DataTableProps<TData extends RowData> {
   scrollHeight?: string;
   // syncFilters false keeps column filters out of the url, for a table on a page whose search parameters are its own
   syncFilters?: boolean;
-  // renderGroupDetail draws a full width row under each group row of a tree, shown while the group is open or when it has no rows of its own
+  // renderGroupDetail draws a full width row under each group row of a tree, shown while the group is open or when it has no rows of its own, and left out when it returns nothing
   renderGroupDetail?: (row: DataTableRow<TData>) => React.ReactNode;
   // reveal opens the groups holding the row with this id and scrolls it into view, each time at changes
   reveal?: { id: string; at: number };
@@ -78,6 +81,8 @@ interface DataTableProps<TData extends RowData> {
   selection?: { ids: string[]; onChange: (ids: string[]) => void };
   // canSelect decides which rows get a checkbox. In a tree only the rows under a group are selected, and a group's box ticks the ones under it
   canSelect?: (row: TData) => boolean;
+  // expanded holds which rows are open in the parent, for a page that loads what an open row shows
+  expanded?: { state: ExpandedState; onChange: (state: ExpandedState) => void };
 }
 
 export type DataTableActions<TData extends RowData> = ({
@@ -134,6 +139,7 @@ export function DataTable<TData extends RowData>({
   reveal,
   selection,
   canSelect,
+  expanded,
 }: DataTableProps<TData>) {
   const navigate = useNavigate();
   const refreshPage = useRefresh();
@@ -198,11 +204,21 @@ export function DataTable<TData extends RowData>({
     [selectedIds],
   );
   const onSelection = selection?.onChange;
+  const expandedState = expanded?.state;
+  const onExpanded = expanded?.onChange;
 
   const table = useTable({
     features,
-    state: { columnFilters, ...(rowSelection && { rowSelection }) },
+    state: {
+      columnFilters,
+      ...(rowSelection && { rowSelection }),
+      ...(expandedState !== undefined && { expanded: expandedState }),
+    },
     onColumnFiltersChange: setFilters,
+    ...(expandedState !== undefined && {
+      onExpandedChange: (u: unknown) =>
+        onExpanded?.((typeof u === "function" ? u(expandedState) : u) as ExpandedState),
+    }),
     ...(rowSelection && {
       onRowSelectionChange: (u: unknown) => {
         const next = (typeof u === "function" ? u(rowSelection) : u) as Record<string, true>;
@@ -338,6 +354,8 @@ export function DataTable<TData extends RowData>({
     const tone = getRowTone?.(row);
     const extra = getRowProps?.(row);
     const open = row.getIsExpanded() && row.getCanExpand();
+    const detail =
+      isGroup && (open || row.subRows.length === 0) ? renderGroupDetail?.(row) : undefined;
     const rowClass = cn(
       // group rows sit on the card and the rows under them are tinted, so a node's rows read as one block set into the list
       isGroup && "font-medium",
@@ -371,7 +389,7 @@ export function DataTable<TData extends RowData>({
             >
               {isChild && ci === 0 && <TreeGuide last={lastChild} />}
               {isGroup && ci === 0 ? (
-                <GroupLabel cell={cells.get(c.id)!} />
+                <GroupLabel cell={cells.get(c.id)!} count={!tree.hideCount} />
               ) : (
                 <FlexRender cell={cells.get(c.id)!} />
               )}
@@ -399,10 +417,10 @@ export function DataTable<TData extends RowData>({
         >
           {body}
         </TableRow>
-        {isGroup && renderGroupDetail && (open || row.subRows.length === 0) && (
+        {detail != null && detail !== false && (
           <TableRow className="hover:bg-transparent">
             <TableCell colSpan={width} className="px-3 pt-0 pb-3 whitespace-normal">
-              {renderGroupDetail(row)}
+              {detail}
             </TableCell>
           </TableRow>
         )}
@@ -601,8 +619,10 @@ const expandColumn: DisplayColumnDef<DataTableFeatures, any> = {
 // An empty group's 0 is drawn faintly so nodes with nothing to show recede, and the count sits at the cell's end so counts line up down the column
 function GroupLabel<TData extends RowData>({
   cell,
+  count: showCount,
 }: {
   cell: Cell<DataTableFeatures, TData, unknown>;
+  count: boolean;
 }) {
   const row = cell.row;
   const count = row.subRows.length;
@@ -610,15 +630,17 @@ function GroupLabel<TData extends RowData>({
     <div className="flex items-center gap-1.5">
       {row.getCanExpand() ? <Disclosure row={row} /> : <span className="size-6 shrink-0" />}
       <FlexRender cell={cell} />
-      <Badge
-        variant={count ? "secondary" : "outline"}
-        className={cn(
-          "ml-auto rounded-sm tabular-nums",
-          !count && "font-normal text-muted-foreground",
-        )}
-      >
-        {count}
-      </Badge>
+      {showCount && (
+        <Badge
+          variant={count ? "secondary" : "outline"}
+          className={cn(
+            "ml-auto rounded-sm tabular-nums",
+            !count && "font-normal text-muted-foreground",
+          )}
+        >
+          {count}
+        </Badge>
+      )}
     </div>
   );
 }

@@ -4,13 +4,13 @@ import type { DataTableColumnDef } from "@/components/data-table/features";
 import { DataTableColumnHeader } from "@/components/data-table/header";
 import TagsList from "@/components/tags";
 import { matchesTags } from "@/lib/tags";
+import { compareNames } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 
 export const useNodeList = () => useQuery(getV1NodesOptions());
 
-export const byName = (a: Host, b: Host) =>
-  (a.name ?? "").localeCompare(b.name ?? "", undefined, { numeric: true });
+export const byName = (a: Host, b: Host) => compareNames(a.name ?? "", b.name ?? "");
 
 export function ReadyNote({ problem }: { problem?: string }) {
   if (!problem) return <span className="text-muted-foreground">Ready</span>;

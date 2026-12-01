@@ -3,7 +3,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 // listeners are the components reading each key, told when this tab writes it; other tabs' writes arrive as storage events
 const listeners = new Map<string, Set<() => void>>();
 
-function read(key: string) {
+export function readStored(key: string) {
   try {
     return localStorage.getItem(key) ?? undefined;
   } catch {
@@ -26,7 +26,7 @@ export function useStoredValue(key: string) {
     },
     [key],
   );
-  const value = useSyncExternalStore(subscribe, () => read(key));
+  const value = useSyncExternalStore(subscribe, () => readStored(key));
 
   // write stores a value, or removes the key for undefined
   const write = useCallback(

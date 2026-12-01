@@ -23,7 +23,7 @@ import { CircleAlert, OctagonAlert, TriangleAlert } from "lucide-react";
 type NodeFirmware = NonNullable<BmcResponseModelBmcFirmwareUpdates["results"]>[number];
 
 export const Route = createFileRoute("/nodes/dell-firmware/$nodes")({
-  staticData: { crumb: ["Dell firmware", { param: "nodes" }] },
+  staticData: { crumb: { nodesPage: "Dell firmware" } },
   component: RouteComponent,
   // BMCs are only logged into once the page is opened, not when its link is hovered
   preload: false,

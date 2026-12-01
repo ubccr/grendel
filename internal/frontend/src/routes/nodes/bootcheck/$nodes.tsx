@@ -17,7 +17,7 @@ import { useMemo } from "react";
 import { z } from "zod";
 
 export const Route = createFileRoute("/nodes/bootcheck/$nodes")({
-  staticData: { crumb: ["Boot check", { param: "nodes" }] },
+  staticData: { crumb: { nodesPage: "Boot check" } },
   component: RouteComponent,
   validateSearch: z.object({ arch: z.enum(archChoices).optional() }),
 });

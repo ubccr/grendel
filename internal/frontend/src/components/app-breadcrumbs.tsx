@@ -6,14 +6,19 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { parseNodeSet } from "@/lib/nodeset";
 import { nodeOptions } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useMatch, useMatches } from "@tanstack/react-router";
 import { Fragment } from "react";
 
-// a crumb part is a fixed label, the value of one of the route's path params (a name, like a node, set in mono), or a link to a list the route isn't nested under, like Nodes for /add/node
-export type CrumbPart = string | { param: string } | { label: string; to: string };
+// a crumb part is a fixed label, the value of one of the route's path params (a name, like a node, set in mono), a link to a list the route isn't nested under, like Nodes for /add/node, or the title of a page about the nodeset in its nodes param
+export type CrumbPart =
+  | string
+  | { param: string }
+  | { label: string; to: string }
+  | { nodesPage: string };
 
 // routes name their place in the breadcrumbs through their static data; a route with several parts links only its last one to itself
 declare module "@tanstack/react-router" {
@@ -47,14 +52,37 @@ export function crumbsFrom(matches: CrumbMatch[], rack?: string): Crumb[] {
     const crumb = match.staticData.crumb;
     if (crumb === undefined) return [];
     const parts = Array.isArray(crumb) ? crumb : [crumb];
-    return parts.map((part, i) => {
+    return parts.flatMap((part, i): Crumb[] => {
       const self =
         i === parts.length - 1 ? { to: match.fullPath, params: match.params } : undefined;
-      if (typeof part === "string") return { label: part, link: self };
-      if ("param" in part) return { label: match.params[part.param], name: true, link: self };
-      return { label: part.label, link: { to: part.to } };
+      if (typeof part === "string") return [{ label: part, link: self }];
+      if ("param" in part) return [{ label: match.params[part.param], name: true, link: self }];
+      if ("nodesPage" in part) return nodesPageCrumbs(part.nodesPage, match.params.nodes, self);
+      return [{ label: part.label, link: { to: part.to } }];
     });
   });
+}
+
+// A page about one node sits under that node's own page; for several nodes the nodeset follows the title
+function nodesPageCrumbs(title: string, nodes: string, self: Crumb["link"]): Crumb[] {
+  const node = onlyNode(nodes);
+  if (node) {
+    return [
+      { label: node, name: true, link: { to: "/nodes/$node", params: { node } } },
+      { label: title, link: self },
+    ];
+  }
+  return [{ label: title }, { label: nodes, name: true, link: self }];
+}
+
+// onlyNode is the name of the one node a nodeset holds, such as cpn-01 for cpn-[01]
+function onlyNode(nodes: string) {
+  try {
+    const set = parseNodeSet(nodes);
+    return set.len() === 1 ? [...set][0] : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function useCrumbs(): Crumb[] {
@@ -73,18 +101,24 @@ export function AppBreadcrumbs({ crumbs, className }: { crumbs: Crumb[]; classNa
       <BreadcrumbList className="flex-nowrap">
         {crumbs.map((crumb, i) => {
           const last = i === crumbs.length - 1;
-          const label = cn("truncate", crumb.name && "font-mono");
+          // capped so a long nodeset cannot crowd out the other crumbs
+          const label = cn("truncate", crumb.name && "max-w-[24ch] font-mono");
+          const title = crumb.name ? crumb.label : undefined;
           return (
             <Fragment key={i}>
               <BreadcrumbItem className={cn("min-w-0", !last && "hidden md:inline-flex")}>
                 {last ? (
-                  <BreadcrumbPage className={label}>{crumb.label}</BreadcrumbPage>
+                  <BreadcrumbPage className={label} title={title}>
+                    {crumb.label}
+                  </BreadcrumbPage>
                 ) : crumb.link ? (
-                  <BreadcrumbLink className={label} render={<Link {...crumb.link} />}>
+                  <BreadcrumbLink className={label} title={title} render={<Link {...crumb.link} />}>
                     {crumb.label}
                   </BreadcrumbLink>
                 ) : (
-                  <span className={label}>{crumb.label}</span>
+                  <span className={label} title={title}>
+                    {crumb.label}
+                  </span>
                 )}
               </BreadcrumbItem>
               {!last && <BreadcrumbSeparator className="hidden md:block" />}

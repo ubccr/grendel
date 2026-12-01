@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { parseNodeSet } from "@/lib/nodeset";
 import { provisionStatusOptions } from "@/lib/queries";
-import { cn } from "@/lib/utils";
+import { cn, compareNames } from "@/lib/utils";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Copy, SearchX, SquareMenu } from "lucide-react";
@@ -84,7 +84,6 @@ const toneLabel: Record<Tone, string> = {
   failed: "Last provision failed",
 };
 
-const byName = new Intl.Collator(undefined, { numeric: true }).compare;
 
 // racksOf gathers the nodes tagged rack=<name> into their racks
 function racksOf(hosts: Host[]): Rack[] {
@@ -96,7 +95,7 @@ function racksOf(hosts: Host[]): Rack[] {
     groups.set(name, [...(groups.get(name) ?? []), h]);
   }
   return [...groups.entries()]
-    .sort(([a], [b]) => byName(a, b))
+    .sort(([a], [b]) => compareNames(a, b))
     .map(([name, hosts]) => ({ name, hosts, placement: placeNodes(hosts) }));
 }
 
@@ -107,7 +106,7 @@ function hallRows(racks: Rack[]): [string, Rack[]][] {
     const key = hallRow(r.name);
     rows.set(key, [...(rows.get(key) ?? []), r]);
   }
-  return [...rows.entries()].sort(([a], [b]) => (!a ? 1 : !b ? -1 : byName(a, b)));
+  return [...rows.entries()].sort(([a], [b]) => (!a ? 1 : !b ? -1 : compareNames(a, b)));
 }
 
 function RouteComponent() {

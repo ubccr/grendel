@@ -74,7 +74,7 @@ const columns: DataTableColumnDef<Entry, any>[] = [
 ];
 
 export const Route = createFileRoute("/nodes/sel/$nodes")({
-  staticData: { crumb: ["SEL", { param: "nodes" }] },
+  staticData: { crumb: { nodesPage: "SEL" } },
   component: RouteComponent,
   validateSearch: z.object({
     limit: z.enum(limits).default("50").catch("50"),

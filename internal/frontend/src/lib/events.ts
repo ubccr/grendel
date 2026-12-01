@@ -185,3 +185,12 @@ const dots: Record<Severity, string> = {
   warning: "bg-(--node-amber)",
   error: "bg-destructive",
 };
+
+// the nodes that need looking at come first
+export const nodeStateRank: Record<EventNode["state"], number> = {
+  failed: 0,
+  stalled: 1,
+  running: 2,
+  pending: 3,
+  succeeded: 4,
+};

@@ -11,7 +11,7 @@ import { useMemo } from "react";
 import { z } from "zod";
 
 export const Route = createFileRoute("/nodes/identity/$nodes")({
-  staticData: { crumb: ["Identity", { param: "nodes" }] },
+  staticData: { crumb: { nodesPage: "Identity" } },
   component: RouteComponent,
   validateSearch: z.object({
     tab: z.enum(["location", "asset-tag"]).default("location").catch("location"),

@@ -1,4 +1,5 @@
 import type { Host } from "@/client";
+import { compareNames } from "@/lib/utils";
 
 // RACK_UNITS is the height a rack is drawn at unless a node sits higher
 export const RACK_UNITS = 42;
@@ -76,7 +77,6 @@ export type RackTags = {
   some: [string, number][];
 };
 
-const byName = new Intl.Collator(undefined, { numeric: true }).compare;
 
 export function rackTags(hosts: Host[], rack: string): RackTags {
   const counts = new Map<string, number>();
@@ -89,7 +89,7 @@ export function rackTags(hosts: Host[], rack: string): RackTags {
     if (n === hosts.length) every.push(t);
     else if (n > 1) some.push([t, n]);
   }
-  return { every: every.sort(), some: some.sort(([a, x], [b, y]) => y - x || byName(a, b)) };
+  return { every: every.sort(), some: some.sort(([a, x], [b, y]) => y - x || compareNames(a, b)) };
 }
 
 // hallRow is the row of the data hall a rack stands in, its name less the trailing number, so f01 and f12 share row f. A name with no trailing number, or nothing before it, has no row and gives ""

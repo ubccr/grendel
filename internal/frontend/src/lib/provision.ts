@@ -25,3 +25,6 @@ export function isFinished(state?: string) {
 
 // the states a provision is still going in, in order
 export const runningStates = provisionStates.filter((s) => !isFinished(s.state));
+
+// timeline order, with an unknown state ranked -1, before them all
+export const stateRank = (state?: string) => provisionStates.findIndex((s) => s.state === state);

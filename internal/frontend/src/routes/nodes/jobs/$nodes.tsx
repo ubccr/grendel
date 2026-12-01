@@ -53,7 +53,7 @@ const columns: DataTableColumnDef<nodeJob, any>[] = [
 ];
 
 export const Route = createFileRoute("/nodes/jobs/$nodes")({
-  staticData: { crumb: ["Jobs", { param: "nodes" }] },
+  staticData: { crumb: { nodesPage: "Jobs" } },
   component: RouteComponent,
   // BMCs are only logged into once the page is opened, not when its link is hovered
   preload: false,

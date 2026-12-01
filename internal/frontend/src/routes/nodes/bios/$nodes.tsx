@@ -23,7 +23,7 @@ import { ReactNode, useMemo, useState } from "react";
 import { z } from "zod";
 
 export const Route = createFileRoute("/nodes/bios/$nodes")({
-  staticData: { crumb: ["BIOS", { param: "nodes" }] },
+  staticData: { crumb: { nodesPage: "BIOS" } },
   component: RouteComponent,
   validateSearch: z.object({
     tab: z.enum(["diff", "edit"]).default("diff").catch("diff"),

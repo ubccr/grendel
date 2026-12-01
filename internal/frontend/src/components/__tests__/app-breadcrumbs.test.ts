@@ -40,7 +40,7 @@ describe("crumbsFrom", () => {
     const params = { nodes: "cpn-[01-04]" };
     const crumbs = crumbsFrom([
       match("/nodes", "Nodes"),
-      match("/nodes/bios/$nodes", ["BIOS", { param: "nodes" }], params),
+      match("/nodes/bios/$nodes", { nodesPage: "BIOS" }, params),
     ]);
     expect(crumbs[1]).toEqual({ label: "BIOS", link: undefined });
     expect(crumbs[2]).toEqual({
@@ -48,6 +48,34 @@ describe("crumbsFrom", () => {
       name: true,
       link: { to: "/nodes/bios/$nodes", params },
     });
+  });
+
+  it("puts a page about one node under that node's own page", () => {
+    const params = { nodes: "cpn-01" };
+    const crumbs = crumbsFrom([
+      match("/nodes", "Nodes"),
+      match("/nodes/jobs/$nodes", { nodesPage: "Jobs" }, params),
+    ]);
+    expect(crumbs.slice(1)).toEqual([
+      { label: "cpn-01", name: true, link: { to: "/nodes/$node", params: { node: "cpn-01" } } },
+      { label: "Jobs", link: { to: "/nodes/jobs/$nodes", params } },
+    ]);
+  });
+
+  it("names a one-node nodeset by its node", () => {
+    const params = { nodes: "cpn-[01]" };
+    const crumbs = crumbsFrom([match("/nodes/sel/$nodes", { nodesPage: "SEL" }, params)]);
+    expect(crumbs[0]).toEqual({
+      label: "cpn-01",
+      name: true,
+      link: { to: "/nodes/$node", params: { node: "cpn-01" } },
+    });
+  });
+
+  it("keeps a nodeset that is not a node list after the title", () => {
+    const params = { nodes: "cpn-[" };
+    const crumbs = crumbsFrom([match("/nodes/sel/$nodes", { nodesPage: "SEL" }, params)]);
+    expect(crumbs.map((c) => c.label)).toEqual(["SEL", "cpn-["]);
   });
 
   it("links a part to the list a route isn't nested under", () => {

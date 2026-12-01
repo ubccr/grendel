@@ -12,7 +12,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ServerOff, type LucideIcon } from "lucide-react";
 
 export const Route = createFileRoute("/nodes/secureboot/$nodes")({
-  staticData: { crumb: ["Secure boot", { param: "nodes" }] },
+  staticData: { crumb: { nodesPage: "Secure boot" } },
   component: RouteComponent,
   // BMCs are only logged into once the page is opened, not when its link is hovered
   preload: false,

@@ -19,7 +19,7 @@ import { Popover } from "@base-ui/react/popover";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // SEEN_KEY stores when the events were last looked at, so every tab shares it
 const SEEN_KEY = "grendel-events-seen";
@@ -44,6 +44,9 @@ export function LatestEvent() {
   const [storedSeen, writeSeen] = useStoredValue(SEEN_KEY);
   const seen = Number(storedSeen) || undefined;
   const [open, setOpen] = useState(false);
+  // the island stays wide until the list has finished closing, so the list never moves while it animates
+  const [wide, setWide] = useState(false);
+  const place = useRef<HTMLDivElement>(null);
   // the relative time is redrawn each minute, since a poll that finds nothing new leaves the query's data, and so this, untouched
   useNow(60_000);
 
@@ -75,63 +78,88 @@ export function LatestEvent() {
   const hidden = shown.id !== latest.id && isAlarm(latest) ? latest : undefined;
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      {/* the island holds one row's place in the header, and narrows or widens with the event in it */}
-      <div className="ml-auto flex h-10 max-w-[min(32rem,50%)] min-w-0 justify-end">
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setWide(true);
+      }}
+      onOpenChangeComplete={(next) => setWide(next)}
+    >
+      {/* the island holds one row's place in the header, and narrows or widens with the event in it. While the list is open it fills that place */}
+      <div
+        ref={place}
+        className={cn(
+          "ml-auto flex h-10 max-w-[min(32rem,50%)] min-w-0 justify-end",
+          wide && "sm:w-full",
+        )}
+      >
         <motion.div
           layout
           transition={islandSpring}
           style={{ borderRadius: 14 }}
-          className={cn(island, "relative z-10 flex h-10 max-w-full min-w-0 overflow-hidden")}
+          className={cn(
+            island,
+            "relative z-10 flex h-10 max-w-full min-w-0 overflow-hidden",
+            wide && "sm:w-full",
+          )}
         >
-          <motion.div layout="position" className="min-w-0">
+          <div className="min-w-0 flex-1">
             <Popover.Trigger
               openOnHover
               delay={150}
               closeDelay={200}
               aria-label={`${isRunning(shown) ? "Running" : "Latest event"}: ${shown.severity} ${eventText(shown)} by ${shown.actor}${unseen ? `, ${unseen} unseen` : ""}. Show recent events`}
-              className="flex h-10 w-full min-w-0 cursor-pointer items-center gap-2 px-3 text-left text-sm transition-colors hover:bg-sidebar-accent focus-visible:bg-sidebar-accent focus-visible:outline-none data-popup-open:bg-sidebar-accent"
+              className="flex h-10 w-full min-w-0 cursor-pointer items-center bg-sidebar px-3 text-left text-sm transition-colors hover:bg-sidebar-accent focus-visible:bg-sidebar-accent focus-visible:outline-none data-popup-open:bg-sidebar-accent"
             >
-              {/* the event slides in under its key, so a new one replaces the last rather than the text just changing */}
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={shown.id}
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 10 }}
-                  className="flex min-w-0 flex-1 items-center gap-2"
-                >
-                  <EventLine event={shown} ping={isAlarm(shown)} hideText />
-                </motion.span>
-              </AnimatePresence>
-              {unseen > 0 && (
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full px-1.5 text-xs leading-5 font-medium tabular-nums",
-                    hidden
-                      ? cn("text-white", severityDot(hidden.severity))
-                      : "bg-primary text-primary-foreground",
-                  )}
-                >
-                  {unseen}
-                </span>
-              )}
+              {/* Motion pins a position-only layout child by its left edge, so the time is held apart from the event to stay on the island's right edge while it resizes. Its group takes the trigger's background, so text sliding under it mid-animation is hidden */}
+              <motion.span layout="position" className="relative flex min-w-0 flex-1 items-center">
+                {/* the event slides in under its key, so a new one replaces the last rather than the text just changing */}
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.span
+                    key={shown.id}
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    className="flex min-w-0 flex-1 items-center gap-2"
+                  >
+                    <EventLine event={shown} ping={isAlarm(shown)} hideText noTime />
+                  </motion.span>
+                </AnimatePresence>
+              </motion.span>
+              <motion.span
+                layout="position"
+                className="relative z-10 flex shrink-0 items-center bg-inherit"
+              >
+                <EventTime event={shown} className="hidden pl-2 sm:inline" />
+                {unseen > 0 && (
+                  <span
+                    className={cn(
+                      "ml-2 shrink-0 rounded-full px-1.5 text-xs leading-5 font-medium tabular-nums",
+                      hidden
+                        ? cn("text-white", severityDot(hidden.severity))
+                        : "bg-primary text-primary-foreground",
+                    )}
+                  >
+                    {unseen}
+                  </span>
+                )}
+              </motion.span>
             </Popover.Trigger>
-          </motion.div>
+          </div>
         </motion.div>
       </div>
-      {/* the list opens under the island's right edge on the same surface, so the two read as one piece opened out */}
+      {/* the list opens under the island on the same surface, so the two read as one piece opened out. It is anchored to the island's place rather than the island, whose layout animation would move it */}
       <Popover.Portal>
-        <Popover.Positioner align="end" sideOffset={6} className="isolate z-50">
+        <Popover.Positioner anchor={place} align="end" sideOffset={6} className="isolate z-50">
           <Popover.Popup
             className={cn(
               island,
-              "w-[min(32rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-[14px] outline-hidden duration-150 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-2 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-top-2",
+              "w-[min(32rem,calc(100vw-1.5rem))] origin-(--transform-origin) overflow-hidden rounded-[14px] outline-hidden duration-150 sm:w-(--anchor-width) data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-2 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-top-2",
             )}
           >
             <RecentEvents
               shown={shown}
-              parts={live ? eventParts(live) : []}
               events={events.filter((e) => e.id !== shown.id).slice(0, RECENT - 1)}
               isUnseen={isUnseen}
               onLeave={() => setOpen(false)}
@@ -149,13 +177,11 @@ const island = "bg-sidebar text-sidebar-foreground shadow-float ring-1 ring-side
 // On a phone the island's row is only a dot, so its event leads the list there
 function RecentEvents({
   shown,
-  parts,
   events,
   isUnseen,
   onLeave,
 }: {
   shown: Event;
-  parts: EventPart[];
   events: Event[];
   isUnseen: (e: Event) => boolean;
   // onLeave closes the island when a link in it is followed
@@ -166,12 +192,17 @@ function RecentEvents({
       <div className="flex h-10 min-w-0 items-center gap-2 px-3 sm:hidden">
         <EventLine event={shown} />
       </div>
-      {parts.length > 0 && <Stages parts={parts} onLeave={onLeave} />}
+      {isRunning(shown) && <Stages parts={eventParts(shown)} onLeave={onLeave} />}
       {events.length > 0 && (
         <ol aria-label="Other recent events" className="grid divide-y divide-sidebar-border">
           {events.map((e) => (
-            <li key={e.id} className="flex h-10 min-w-0 items-center gap-2 px-3">
-              <EventLine event={e} fresh={isUnseen(e)} />
+            <li key={e.id} className="grid min-w-0">
+              <div className="flex h-10 min-w-0 items-center gap-2 px-3">
+                <EventLine event={e} fresh={isUnseen(e)} />
+              </div>
+              {isRunning(e) && (
+                <Stages parts={eventParts(e)} onLeave={onLeave} className="-mt-1 pt-0" />
+              )}
             </li>
           ))}
         </ol>
@@ -188,10 +219,19 @@ function RecentEvents({
 }
 
 // parts are ordered furthest stage first, so the bar fills from the left as the nodes finish. A count whose stage the nodes list can filter on is a link to that list
-function Stages({ parts, onLeave }: { parts: EventPart[]; onLeave: () => void }) {
+function Stages({
+  parts,
+  onLeave,
+  className,
+}: {
+  parts: EventPart[];
+  onLeave: () => void;
+  className?: string;
+}) {
+  if (parts.length === 0) return null;
   const item = "flex items-center gap-1.5 whitespace-nowrap";
   return (
-    <div className="grid gap-2 px-3 py-2.5">
+    <div className={cn("grid gap-2 px-3 py-2.5", className)}>
       <div aria-hidden className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
         {parts.map((p) => (
           <span
@@ -243,15 +283,16 @@ function EventLine({
   ping,
   fresh,
   hideText,
+  noTime,
 }: {
   event: Event;
   ping?: boolean;
   fresh?: boolean;
   hideText?: boolean;
+  noTime?: boolean;
 }) {
   const tally = eventTally(event);
   const running = isRunning(event);
-  const time = relativeTime(eventTime(event), { narrow: true });
   const text = eventText(event);
   return (
     <>
@@ -297,13 +338,20 @@ function EventLine({
             {tally.succeeded}/{tally.total}
           </span>
         )}
-        <span
-          className="ml-auto shrink-0 text-muted-foreground tabular-nums"
-          title={running ? `Started ${time.title}` : time.title}
-        >
-          {time.text}
-        </span>
+        {!noTime && <EventTime event={event} className="ml-auto" />}
       </span>
     </>
+  );
+}
+
+function EventTime({ event, className }: { event: Event; className?: string }) {
+  const time = relativeTime(eventTime(event), { narrow: true });
+  return (
+    <span
+      className={cn("shrink-0 text-muted-foreground tabular-nums", className)}
+      title={isRunning(event) ? `Started ${time.title}` : time.title}
+    >
+      {time.text}
+    </span>
   );
 }

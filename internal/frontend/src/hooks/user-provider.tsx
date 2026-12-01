@@ -1,4 +1,4 @@
-import { useStoredValue } from "@/hooks/use-stored-value";
+import { readStored, useStoredValue } from "@/hooks/use-stored-value";
 import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
@@ -45,13 +45,15 @@ export function UserProvider({ children, ...props }: UserProviderProps) {
   useEffect(() => {
     if (!user?.expire) return;
     const timer = setTimeout(() => {
+      // a background tab's timer can run late, after another tab has signed in again, and would otherwise end that new session in every tab
+      if (readStored(userStorageKey) !== stored) return;
       signOut();
       toast.warning("Session expired", {
         description: "Authentication token has expired, please login again",
       });
     }, user.expire - Date.now());
     return () => clearTimeout(timer);
-  }, [user, signOut]);
+  }, [user, stored, signOut]);
 
   const value = {
     user,

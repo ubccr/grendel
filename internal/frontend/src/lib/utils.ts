@@ -1,5 +1,8 @@
 export { cn } from "cn";
 
+// compareNames sorts names with their numbers in number order, so cpn-2 comes before cpn-10
+export const compareNames = new Intl.Collator(undefined, { numeric: true }).compare;
+
 export type Severity = "success" | "info" | "warning" | "error";
 
 // severityOf reads the severities grendel writes (an event's Success, Info, Warning or Error, a node's success or error) and the ones Redfish reports (OK, Warning, Critical) as one of four. Anything else has none
