@@ -56,7 +56,7 @@ var (
 
 				var oem []byte
 				if dell, ok := o.OemDell.Get(); ok {
-					oem, err = json.MarshalIndent(dell, "", "  ")
+					oem, err = json.MarshalIndent(&dell, "", "  ")
 					if err != nil {
 						log.WithField("node", result.Node).Error(fmt.Errorf("failed to marshal OEM json: %w", err))
 					}

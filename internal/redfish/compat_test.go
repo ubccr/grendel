@@ -451,7 +451,7 @@ func compatBios(t *testing.T, ctx context.Context) {
 		}
 		t.Logf("changes are staged at %s", b.settings.SettingsObject)
 		if len(b.settings.SupportedApplyTimes) == 0 {
-			t.Log("the bmc declares no apply times, so the editor offers all four and the bmc may refuse some")
+			t.Log("the bmc declares no apply times, so changes are sent without one and take the bmc's default")
 		}
 	})
 

@@ -154,7 +154,7 @@ func (s *Service) biosOne(ctx context.Context, t Target, req BiosRequest) (*mode
 		Attributes:        attrs,
 		Pending:           pending,
 		AttributeRegistry: b.bios.AttributeRegistry,
-		ApplyTimes:        applyTimes(b.bios),
+		ApplyTimes:        applyTimes(b.settings),
 		ResetPending:      b.bios.ResetBiosToDefaultsPending,
 		Model:             b.sys.Model,
 		BIOSVersion:       b.sys.BiosVersion,
@@ -171,10 +171,10 @@ func pick(m map[string]any, names []string) map[string]any {
 	return out
 }
 
-func applyTimes(bios *schemas.Bios) []string {
-	times := bios.AllowedAttributeUpdateApplyTimes()
-	out := make([]string, 0, len(times))
-	for _, t := range times {
+// Read from the settings rather than gofish's AllowedAttributeUpdateApplyTimes, which reports all four when none are advertised and so offers an apply time to bmcs like the Quanta that refuse the annotation outright.
+func applyTimes(settings schemas.Settings) []string {
+	out := make([]string, 0, len(settings.SupportedApplyTimes))
+	for _, t := range settings.SupportedApplyTimes {
 		out = append(out, string(t))
 	}
 	return out
@@ -205,8 +205,9 @@ func (s *Service) setBiosOne(ctx context.Context, t Target, req SetBiosRequest) 
 	}
 
 	applyTime := schemas.SettingsApplyTime(req.ApplyTime)
-	if allowed := applyTimes(b.bios); applyTime != "" && !slices.Contains(allowed, req.ApplyTime) {
-		return nil, fmt.Errorf("bmc does not accept apply time %s, it accepts %s", applyTime, strings.Join(allowed, ", "))
+	// a bmc that advertises no apply times may still accept one, so it is sent and the bmc decides
+	if allowed := b.settings.SupportedApplyTimes; applyTime != "" && len(allowed) > 0 && !slices.Contains(allowed, applyTime) {
+		return nil, fmt.Errorf("bmc does not accept apply time %s, it accepts %s", applyTime, strings.Join(applyTimes(b.settings), ", "))
 	}
 
 	// compared here rather than left to gofish, which also skips unchanged values but returns the same nil task whether it sent a change or not

@@ -189,6 +189,27 @@ func TestSetBiosRefusesBeforeSending(t *testing.T) {
 	}
 }
 
+func TestSetBiosWithoutAdvertisedApplyTimes(t *testing.T) {
+	f, rec := biosFixture(t)
+	f.tree["/redfish/v1/Systems/System.Embedded.1/Bios"] = strings.Replace(biosResource, `,
+    "SupportedApplyTimes": ["Immediate", "OnReset"]`, "", 1)
+
+	results := testService(nil).Bios(context.Background(), biosTarget(t, f), BiosRequest{})
+	require.True(t, results[0].Success, "message was: %s", results[0].Message)
+	assert.Empty(t, results[0].Data.ApplyTimes, "none are offered when the bmc advertises none")
+
+	set := testService(nil).SetBios(context.Background(), biosTarget(t, f), SetBiosRequest{Attributes: map[string]any{"NumLock": "Off"}})
+	require.True(t, set[0].Success, "message was: %s", set[0].Message)
+	require.Len(t, rec.patches, 1)
+	assert.NotContains(t, rec.patches[0], "@Redfish.SettingsApplyTime")
+
+	// one given explicitly is still sent, and the bmc decides
+	set = testService(nil).SetBios(context.Background(), biosTarget(t, f), SetBiosRequest{Attributes: map[string]any{"NumLock": "Off"}, ApplyTime: "OnReset"})
+	require.True(t, set[0].Success, "message was: %s", set[0].Message)
+	require.Len(t, rec.patches, 2)
+	assert.Equal(t, map[string]any{"ApplyTime": "OnReset"}, rec.patches[1]["@Redfish.SettingsApplyTime"])
+}
+
 func TestSetBiosAlreadySet(t *testing.T) {
 	f, rec := biosFixture(t)
 	rec.staged = `{"SriovGlobalEnable": "Enabled"}`
