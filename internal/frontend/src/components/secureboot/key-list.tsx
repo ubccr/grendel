@@ -1,5 +1,5 @@
 import { postV1BmcSecurebootKeysDeleteMutation } from "@/client/@tanstack/react-query.gen";
-import { ConfirmDialog } from "@/components/actions/action-card";
+import { ConfirmDialog } from "@/components/actions/confirm-dialog";
 import { DataTable, type DataTableActions } from "@/components/data-table/data-table";
 import type { DataTableColumnDef } from "@/components/data-table/features";
 import { DataTableColumnHeader, type FilterOption } from "@/components/data-table/header";

@@ -1,7 +1,8 @@
 import { type ProvisionStatus } from "@/client";
 import { getV1NodesFindOptions } from "@/client/@tanstack/react-query.gen";
-import ActionsSheet from "@/components/actions-sheet";
-import NodeActions from "@/components/actions/nodes";
+import { SelectionBar } from "@/components/selection-bar";
+import { fold } from "@/lib/nodeset";
+import NodeActionButtons from "@/components/actions/nodes/buttons";
 import { DetailHeader, Fact, Unset } from "@/components/detail-header";
 import { ErrorPanel } from "@/components/error-panel";
 import { LastProvisionCounts, statusesByNode } from "@/components/nodes/provision-status";
@@ -198,9 +199,6 @@ function RackPage() {
           }
           actions={
             <>
-              <ActionsSheet type="node" checked={checked.join(",")} length={checked.length}>
-                <NodeActions nodes={checked.join(",")} />
-              </ActionsSheet>
               <Button variant="secondary" type="button" onClick={() => void refresh()}>
                 <RefreshCw />
                 <span className="sr-only md:not-sr-only">Refresh</span>
@@ -210,24 +208,23 @@ function RackPage() {
         />
         <div className="mx-auto grid w-full max-w-6xl gap-4 px-6 py-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={all}
-                indeterminate={!all && checked.length > 0}
-                onCheckedChange={() => setSelected(all ? new Set() : new Set(order))}
-              />
-              {checked.length ? (
-                <span>
-                  {checked.length} of {order.length} selected
-                  <span className="text-muted-foreground">
-                    {" "}
-                    for Actions. Shift-click selects a range.
-                  </span>
-                </span>
-              ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={all}
+                  indeterminate={!all && checked.length > 0}
+                  onCheckedChange={() => setSelected(all ? new Set() : new Set(order))}
+                />
                 <span className="text-muted-foreground">Select all</span>
-              )}
-            </label>
+              </label>
+              <SelectionBar
+                count={checked.length}
+                noun="node"
+                onClear={() => setSelected(new Set())}
+              >
+                <NodeActionButtons nodes={fold(checked)} count={checked.length} />
+              </SelectionBar>
+            </div>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button type="button" variant="secondary" size="sm" />}>
                 <Settings2 />

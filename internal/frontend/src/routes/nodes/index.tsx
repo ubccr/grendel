@@ -1,9 +1,8 @@
 import { Host } from "@/client";
 import { getV1NodesOptions } from "@/client/@tanstack/react-query.gen";
 import { NodeLink } from "@/components/nodes/node-link";
-import ActionsSheet from "@/components/actions-sheet";
-import NodeActions from "@/components/actions/nodes";
-import { DataTable, DataTableActions } from "@/components/data-table/data-table";
+import NodeActionButtons from "@/components/actions/nodes/buttons";
+import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/header";
 import ProvisionIcon from "@/components/nodes/provision-button";
 import { ProvisionStatusBadge, statusesByNode } from "@/components/nodes/provision-status";
@@ -16,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { DataTableColumnDef } from "@/components/data-table/features";
+import { fold } from "@/lib/nodeset";
 import { useMemo } from "react";
 
 export const Route = createFileRoute("/nodes/")({
@@ -154,18 +154,6 @@ function TableComponent() {
     [statusByNode],
   );
 
-  const actions: DataTableActions<Host> = ({ table }) => {
-    const checked = table
-      .getSelectedRowModel()
-      .rows.map((v) => v.original.name)
-      .join(",");
-    const length = table.getSelectedRowModel().rows.length;
-    return (
-      <ActionsSheet type="node" checked={checked} length={length}>
-        <NodeActions nodes={checked} />
-      </ActionsSheet>
-    );
-  };
   return (
     <Card>
       <CardContent>
@@ -176,7 +164,19 @@ function TableComponent() {
           columns={columns}
           data={data ?? []}
           add={"/add/node"}
-          Actions={actions}
+          selectionBar={{
+            noun: "node",
+            render: (table) => (
+              <NodeActionButtons
+                nodes={fold(
+                  table
+                    .getSelectedRowModel()
+                    .rows.flatMap((r) => (r.original.name ? [r.original.name] : [])),
+                )}
+                count={table.getSelectedRowModel().rows.length}
+              />
+            ),
+          }}
           initialVisibility={{
             provision: false,
             provision_message: false,

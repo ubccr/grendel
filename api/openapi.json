@@ -4923,7 +4923,7 @@
 		},
 		"/v1/bmc/configure/auto": {
 			"post": {
-				"description": "#### Controller: \n\n`github.com/ubccr/grendel/internal/api.(*Handler).BmcAutoConfigure`\n\n#### Middlewares:\n\n- `github.com/ubccr/grendel/internal/api.(*Handler).authMiddleware`\n\n---\n\nSet iDRAC(s) to auto configure once, on the node's next boot. Dell only",
+				"description": "#### Controller: \n\n`github.com/ubccr/grendel/internal/api.(*Handler).BmcAutoConfigure`\n\n#### Middlewares:\n\n- `github.com/ubccr/grendel/internal/api.(*Handler).authMiddleware`\n\n---\n\nSet iDRAC(s) to auto configure once: each renews its DHCP lease and requests a config file from Grendel. Dell only",
 				"operationId": "POST_/v1/bmc/configure/auto",
 				"parameters": [
 					{

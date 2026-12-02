@@ -1,9 +1,18 @@
 import { BmcResponseModelBmcFirmwareUpdates } from "@/client";
 import { NodeLink } from "@/components/nodes/node-link";
-import ActionsSheet from "@/components/actions-sheet";
 import FirmwareUpgradeAction from "@/components/actions/firmware/upgrade";
-import NodesJobsAction from "@/components/actions/nodes/jobs";
-import { DataTable, DataTableActions } from "@/components/data-table/data-table";
+import { JobsClearDialog } from "@/components/actions/jobs/delete";
+import { lookProps } from "@/components/selection-bar";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/header";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -18,7 +27,8 @@ import { firmwareUpdatesOptions } from "@/lib/queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import type { DataTableColumnDef, DataTableRow } from "@/components/data-table/features";
-import { CircleAlert, OctagonAlert, TriangleAlert } from "lucide-react";
+import { fold } from "@/lib/nodeset";
+import { CircleAlert, CircleArrowUp, OctagonAlert, TriangleAlert } from "lucide-react";
 
 type NodeFirmware = NonNullable<BmcResponseModelBmcFirmwareUpdates["results"]>[number];
 
@@ -61,6 +71,31 @@ const columns: DataTableColumnDef<NodeFirmware, any>[] = [
   },
 ];
 
+function FirmwareButtons({ nodes }: { nodes: string }) {
+  return (
+    <>
+      <Sheet>
+        <SheetTrigger render={<Button {...lookProps("bar")} />}>
+          <CircleArrowUp />
+          Update firmware
+        </SheetTrigger>
+        <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-2xl">
+          <SheetHeader>
+            <SheetTitle>Update firmware</SheetTitle>
+            <SheetDescription>
+              Each BMC downloads the catalog and compares its installed firmware against it.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="px-4 pb-4">
+            <FirmwareUpgradeAction nodes={nodes} />
+          </div>
+        </SheetContent>
+      </Sheet>
+      <JobsClearDialog allNodes={nodes} />
+    </>
+  );
+}
+
 function RouteComponent() {
   const { data, isFetching } = useSuspenseQuery(firmwareUpdatesOptions(Route.useParams().nodes));
 
@@ -101,22 +136,6 @@ function RouteComponent() {
     return false;
   };
 
-  const actions: DataTableActions<NodeFirmware> = ({ table }) => {
-    const checked = table
-      .getSelectedRowModel()
-      .rows.map((v) => v.original.node)
-      .join(",");
-    const length = table.getSelectedRowModel().rows.length;
-    return (
-      <ActionsSheet type="node" checked={checked} length={length}>
-        <div className="grid gap-4 sm:grid-cols-1">
-          <FirmwareUpgradeAction nodes={checked} />
-          <NodesJobsAction nodes={checked} />
-        </div>
-      </ActionsSheet>
-    );
-  };
-
   return (
     <Card>
       <CardContent className="p-2">
@@ -129,7 +148,18 @@ function RouteComponent() {
           getRowTone={(row) =>
             !row.original.success ? "error" : getRowCanExpand(row) ? "warn" : undefined
           }
-          Actions={actions}
+          selectionBar={{
+            noun: "node",
+            render: (table) => (
+              <FirmwareButtons
+                nodes={fold(
+                  table
+                    .getSelectedRowModel()
+                    .rows.flatMap((r) => (r.original.node ? [r.original.node] : [])),
+                )}
+              />
+            ),
+          }}
           data={data?.results ?? []}
           progress={isFetching}
         />

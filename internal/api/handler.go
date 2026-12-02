@@ -307,7 +307,7 @@ func (h *Handler) SetupRoutes(s *fuego.Server) {
 		selectAll,
 	)
 	fuego.Post(bmc, "/configure/auto", h.BmcAutoConfigure, about("Set iDRAC auto configure", "BMC"),
-		option.Description("Set iDRAC(s) to auto configure once, on the node's next boot. Dell only"),
+		option.Description("Set iDRAC(s) to auto configure once: each renews its DHCP lease and requests a config file from Grendel. Dell only"),
 		filterNodes,
 		selectAll,
 	)

@@ -1,9 +1,7 @@
 import type { BootImage } from "@/client";
 import { getV1ImagesOptions } from "@/client/@tanstack/react-query.gen";
-import ActionsSheet from "@/components/actions-sheet";
-import ImagesDeleteAction from "@/components/actions/images/delete";
-import ImagesExportAction from "@/components/actions/images/export";
-import { DataTable, type DataTableActions } from "@/components/data-table/data-table";
+import ImageActionButtons from "@/components/actions/images/buttons";
+import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/header";
 import { Card, CardContent } from "@/components/ui/card";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -96,21 +94,6 @@ const columns: DataTableColumnDef<BootImage, any>[] = [
 function TableComponent() {
   const { data: images, isFetching } = useSuspenseQuery(getV1ImagesOptions());
 
-  const actions: DataTableActions<BootImage> = ({ table }) => {
-    const checked = table
-      .getSelectedRowModel()
-      .rows.map((v) => v.original.name)
-      .join(",");
-    return (
-      <ActionsSheet checked={checked} length={table.getSelectedRowModel().rows.length}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <ImagesDeleteAction images={checked} />
-          <ImagesExportAction images={checked} />
-        </div>
-      </ActionsSheet>
-    );
-  };
-
   return (
     <Card>
       <CardContent>
@@ -122,7 +105,16 @@ function TableComponent() {
           columns={columns}
           data={images}
           add={"/add/image"}
-          Actions={actions}
+          selectionBar={{
+            noun: "image",
+            render: (table) => (
+              <ImageActionButtons
+                names={table
+                  .getSelectedRowModel()
+                  .rows.flatMap((r) => (r.original.name ? [r.original.name] : []))}
+              />
+            ),
+          }}
           progress={isFetching}
         />
       </CardContent>

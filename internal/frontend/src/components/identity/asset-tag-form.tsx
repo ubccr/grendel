@@ -1,5 +1,5 @@
 import { postV1BmcAssetTagMutation } from "@/client/@tanstack/react-query.gen";
-import { ConfirmDialog } from "@/components/actions/action-card";
+import { ConfirmDialog } from "@/components/actions/confirm-dialog";
 import PreviewTable, { counts, PreviewRow } from "@/components/identity/preview-table";
 import TemplateHelp from "@/components/identity/template-help";
 import { Button } from "@/components/ui/button";

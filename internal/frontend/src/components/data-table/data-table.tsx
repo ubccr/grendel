@@ -27,6 +27,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Progress } from "../ui/progress";
+import { SelectionBar } from "../selection-bar";
 import {
   features,
   type DataTableColumnDef,
@@ -53,6 +54,12 @@ interface DataTableProps<TData extends RowData> {
   data: TData[];
   add?: string;
   Actions?: DataTableActions<TData>;
+  // render is called rather than mounted, so an inline function never remounts the bar and closes a dialog it opened; count defaults to the selected rows
+  selectionBar?: {
+    noun: string;
+    count?: (table: DataTableInstance<TData>) => number;
+    render: (table: DataTableInstance<TData>) => React.ReactNode;
+  };
   renderSubComponent?: (props: { row: DataTableRow<TData> }) => React.ReactElement;
   getRowCanExpand?: (row: DataTableRow<TData>) => boolean;
   getRowTone?: (row: DataTableRow<TData>) => RowTone | undefined;
@@ -120,6 +127,7 @@ export function DataTable<TData extends RowData>({
   data,
   add,
   Actions,
+  selectionBar,
   renderSubComponent,
   getRowCanExpand,
   getRowTone,
@@ -441,7 +449,16 @@ export function DataTable<TData extends RowData>({
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2 p-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {selectionBar && (
+            <SelectionBar
+              count={selectionBar.count?.(table) ?? table.getSelectedRowModel().rows.length}
+              noun={selectionBar.noun}
+              onClear={() => table.resetRowSelection()}
+            >
+              {selectionBar.render(table)}
+            </SelectionBar>
+          )}
           {expandable && (
             <Button
               variant="secondary"

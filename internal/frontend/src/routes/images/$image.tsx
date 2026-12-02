@@ -1,14 +1,12 @@
 import { BootImage } from "@/client";
 import { getV1ImagesFindOptions, getV1NodesOptions } from "@/client/@tanstack/react-query.gen";
-import ActionsSheet from "@/components/actions-sheet";
-import ImagesDeleteAction from "@/components/actions/images/delete";
-import ImagesExportAction from "@/components/actions/images/export";
+import ImageActionButtons from "@/components/actions/images/buttons";
 import { DetailHeader, Fact, Unset } from "@/components/detail-header";
 import ImageForm from "@/components/images/form";
 import { ErrorPanel } from "@/components/error-panel";
 import { Card, CardContent } from "@/components/ui/card";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ImageOff } from "lucide-react";
 
 export const Route = createFileRoute("/images/$image")({
@@ -59,6 +57,7 @@ function ImageFacts({ image }: { image: BootImage }) {
 
 function RouteComponent() {
   const imageName = Route.useParams().image;
+  const navigate = useNavigate();
   const { data } = useSuspenseQuery(imageOptions(imageName));
   const image = data.length === 1 ? data[0] : undefined;
 
@@ -82,12 +81,11 @@ function RouteComponent() {
           title={image.name}
           facts={<ImageFacts image={image} />}
           actions={
-            <ActionsSheet checked={imageName} length={1}>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <ImagesDeleteAction images={imageName} />
-                <ImagesExportAction images={imageName} />
-              </div>
-            </ActionsSheet>
+            <ImageActionButtons
+              names={[imageName]}
+              look="header"
+              onDeleted={() => void navigate({ to: "/images" })}
+            />
           }
         />
         <div className="px-6 py-5">

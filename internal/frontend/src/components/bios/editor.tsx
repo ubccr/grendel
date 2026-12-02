@@ -2,7 +2,7 @@ import {
   postV1BmcBiosDiscardMutation,
   postV1BmcBiosMutation,
 } from "@/client/@tanstack/react-query.gen";
-import { ConfirmDialog } from "@/components/actions/action-card";
+import { ConfirmDialog } from "@/components/actions/confirm-dialog";
 import ReviewDialog from "@/components/bios/review-dialog";
 import NodesetView from "@/components/nodeset-view";
 import { Badge } from "@/components/ui/badge";

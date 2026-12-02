@@ -565,7 +565,8 @@ type Invoker interface {
 	// #### Middlewares:
 	// - `github.com/ubccr/grendel/internal/api.(*Handler).authMiddleware`
 	// ---
-	// Set iDRAC(s) to auto configure once, on the node's next boot. Dell only.
+	// Set iDRAC(s) to auto configure once: each renews its DHCP lease and requests a config file from
+	// Grendel. Dell only.
 	//
 	// POST /v1/bmc/configure/auto
 	POSTV1BmcConfigureAuto(ctx context.Context, params POSTV1BmcConfigureAutoParams) (*BmcResponseModelBmcAck, error)
@@ -7474,7 +7475,8 @@ func (c *Client) sendPOSTV1BmcBiosDiscard(ctx context.Context, params POSTV1BmcB
 // #### Middlewares:
 // - `github.com/ubccr/grendel/internal/api.(*Handler).authMiddleware`
 // ---
-// Set iDRAC(s) to auto configure once, on the node's next boot. Dell only.
+// Set iDRAC(s) to auto configure once: each renews its DHCP lease and requests a config file from
+// Grendel. Dell only.
 //
 // POST /v1/bmc/configure/auto
 func (c *Client) POSTV1BmcConfigureAuto(ctx context.Context, params POSTV1BmcConfigureAutoParams) (*BmcResponseModelBmcAck, error) {

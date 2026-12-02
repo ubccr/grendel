@@ -2,7 +2,6 @@ import { BmcInstallFirmwareBody } from "@/client";
 import { postV1BmcFirmwareInstallMutation } from "@/client/@tanstack/react-query.gen";
 import { useAppForm } from "@/components/form/form-context";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldSeparator, FieldSet } from "@/components/ui/field";
 import { useMutation } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
@@ -42,110 +41,92 @@ export default function FirmwareUpgradeAction({ nodes }: { nodes: string }) {
   ]);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Upgrade Firmware</CardTitle>
-        <CardDescription>
-          Submit a request to the BMC to download the specified catalog and compare available
-          firmware for updates.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            form.handleSubmit(e);
-          }}
-        >
-          <FieldSet>
-            <FieldGroup>
-              <form.AppField
-                name="share_type"
-                children={(field) => (
-                  <field.SelectField
-                    label="Share Type"
-                    description="Type of Network Share"
-                    items={defaultShareTypes}
-                  />
-                )}
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.handleSubmit(e);
+      }}
+    >
+      <FieldSet>
+        <FieldGroup>
+          <form.AppField
+            name="share_type"
+            children={(field) => (
+              <field.SelectField
+                label="Share Type"
+                description="Type of Network Share"
+                items={defaultShareTypes}
               />
-              <form.AppField
-                name="ip_address"
-                children={(field) => (
-                  <field.TextField
-                    label="IP Address"
-                    description="IP address for the remote share."
-                  />
-                )}
+            )}
+          />
+          <form.AppField
+            name="ip_address"
+            children={(field) => (
+              <field.TextField label="IP Address" description="IP address for the remote share." />
+            )}
+          />
+          <form.AppField
+            name="share_name"
+            children={(field) => (
+              <field.TextField
+                label="Share Name"
+                description="Required. Path of the catalog's directory on the share, or the full path of the NFS export."
               />
-              <form.AppField
-                name="share_name"
-                children={(field) => (
-                  <field.TextField
-                    label="Share Name"
-                    description="Required. Path of the catalog's directory on the share, or the full path of the NFS export."
-                  />
-                )}
+            )}
+          />
+          <form.AppField
+            name="catalog_file"
+            children={(field) => (
+              <field.TextField
+                label="Catalog File"
+                description="Name of the catalog file on the repository. Default is Catalog.xml."
               />
-              <form.AppField
-                name="catalog_file"
-                children={(field) => (
-                  <field.TextField
-                    label="Catalog File"
-                    description="Name of the catalog file on the repository. Default is Catalog.xml."
-                  />
-                )}
+            )}
+          />
+          <FieldSeparator />
+          <form.AppField
+            name="apply_update"
+            children={(field) => (
+              <field.SwitchField
+                label="Apply Update"
+                description="On queues the update jobs. Off only compares the installed firmware against the catalog, and waits for that to finish so this page can list the updates."
               />
-              <FieldSeparator />
-              <form.AppField
-                name="apply_update"
-                children={(field) => (
-                  <field.SwitchField
-                    label="Apply Update"
-                    description="On queues the update jobs. Off only compares the installed firmware against the catalog, and waits for that to finish so this page can list the updates."
-                  />
-                )}
+            )}
+          />
+          <form.AppField
+            name="reboot"
+            children={(field) => (
+              <field.SwitchField
+                label="Reboot"
+                description="Automatically reboot the node if needed. Leaving this unchecked will queue the updates for the next reboot."
               />
-              <form.AppField
-                name="reboot"
-                children={(field) => (
-                  <field.SwitchField
-                    label="Reboot"
-                    description="Automatically reboot the node if needed. Leaving this unchecked will queue the updates for the next reboot."
-                  />
-                )}
+            )}
+          />
+          <form.AppField
+            name="clear_jobs"
+            children={(field) => (
+              <field.SwitchField
+                label="Clear Jobs"
+                description="Remove all jobs from the job queue before upgrading. Requires Apply Update."
               />
-              <form.AppField
-                name="clear_jobs"
-                children={(field) => (
-                  <field.SwitchField
-                    label="Clear Jobs"
-                    description="Remove all jobs from the job queue before upgrading. Requires Apply Update."
-                  />
-                )}
+            )}
+          />
+          <form.AppField
+            name="ignore_cert_warning"
+            children={(field) => (
+              <field.SwitchField
+                label="Ignore Certificate Warning"
+                description="Enable to ignore invalid HTTPS certificates."
               />
-              <form.AppField
-                name="ignore_cert_warning"
-                children={(field) => (
-                  <field.SwitchField
-                    label="Ignore Certificate Warning"
-                    description="Enable to ignore invalid HTTPS certificates."
-                  />
-                )}
-              />
-              <Field className="justify-end" orientation="responsive">
-                <Button type="submit">
-                  {mutation.isPending ? (
-                    <LoaderCircle className="animate-spin" />
-                  ) : (
-                    <span>Submit</span>
-                  )}
-                </Button>
-              </Field>
-            </FieldGroup>
-          </FieldSet>
-        </form>
-      </CardContent>
-    </Card>
+            )}
+          />
+          <Field className="justify-end" orientation="responsive">
+            <Button type="submit">
+              {mutation.isPending ? <LoaderCircle className="animate-spin" /> : <span>Submit</span>}
+            </Button>
+          </Field>
+        </FieldGroup>
+      </FieldSet>
+    </form>
   );
 }

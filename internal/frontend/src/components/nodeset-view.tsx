@@ -1,16 +1,14 @@
-import { parseNodeSet } from "@/lib/nodeset";
+import { expandOrEmpty, parseNodeSet } from "@/lib/nodeset";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { ScrollArea } from "./ui/scroll-area";
 import { useState } from "react";
-import { Button } from "./ui/button";
-import { CopyCheckIcon, CopyIcon } from "lucide-react";
+import { CopyButton } from "./copy-button";
 import clsx from "clsx";
-import { copyText } from "@/lib/clipboard";
 
 export default function NodesetView({ nodes, size = "md" }: { nodes: string; size?: "md" | "sm" }) {
   const nodeset = parseNodeSet(nodes);
   const [tab, setTab] = useState("nodeset");
-  const [clicked, setClicked] = useState(false);
+  const list = expandOrEmpty(nodes).join(",") || nodes;
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="mt-2">
@@ -19,19 +17,12 @@ export default function NodesetView({ nodes, size = "md" }: { nodes: string; siz
           <TabsTrigger value="nodeset">Nodeset</TabsTrigger>
           <TabsTrigger value="nodes">Nodes</TabsTrigger>
         </TabsList>
-        <div>
-          <Button
-            size="icon"
-            variant="outline"
-            onClick={async () => {
-              if (!(await copyText(tab === "nodeset" ? nodeset.toString() : nodes))) return;
-              setClicked(true);
-              setTimeout(() => setClicked(false), 3000);
-            }}
-          >
-            {clicked ? <CopyCheckIcon className="text-green-600" /> : <CopyIcon />}
-          </Button>
-        </div>
+        <CopyButton
+          text={tab === "nodeset" ? nodeset.toString() : list}
+          label="Copy"
+          variant="outline"
+          size="icon"
+        />
       </div>
       <ScrollArea
         className={clsx(
@@ -45,7 +36,7 @@ export default function NodesetView({ nodes, size = "md" }: { nodes: string; siz
         )}
       >
         <TabsContent value="nodeset">{nodeset.toString()}</TabsContent>
-        <TabsContent value="nodes">{nodes}</TabsContent>
+        <TabsContent value="nodes">{list}</TabsContent>
       </ScrollArea>
     </Tabs>
   );

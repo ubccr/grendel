@@ -1,8 +1,7 @@
 import { GetRolesResponse } from "@/client";
 import { getV1RolesOptions } from "@/client/@tanstack/react-query.gen";
-import ActionsSheet from "@/components/actions-sheet";
-import RolesDeleteAction from "@/components/actions/roles/delete";
-import { DataTable, DataTableActions } from "@/components/data-table/data-table";
+import RoleActionButtons from "@/components/actions/roles/buttons";
+import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/header";
 import { Card, CardContent } from "@/components/ui/card";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -43,17 +42,6 @@ const columns: DataTableColumnDef<NonNullable<GetRolesResponse["roles"]>[number]
 function RouteComponent() {
   const { data, isFetching } = useSuspenseQuery(getV1RolesOptions());
 
-  const actions: DataTableActions<NonNullable<GetRolesResponse["roles"]>[number]> = ({ table }) => {
-    const checked = table
-      .getSelectedRowModel()
-      .rows.map((v) => v.original.name)
-      .join(",");
-    return (
-      <ActionsSheet checked={checked} length={table.getSelectedRowModel().rows.length}>
-        <RolesDeleteAction roles={checked} />
-      </ActionsSheet>
-    );
-  };
   return (
     <Card>
       <CardContent>
@@ -62,7 +50,16 @@ function RouteComponent() {
           getRowId={(role, i) => role.name ?? String(i)}
           columns={columns}
           data={data.roles ?? []}
-          Actions={actions}
+          selectionBar={{
+            noun: "role",
+            render: (table) => (
+              <RoleActionButtons
+                names={table
+                  .getSelectedRowModel()
+                  .rows.flatMap((r) => (r.original.name ? [r.original.name] : []))}
+              />
+            ),
+          }}
           add="/add/role"
           progress={isFetching}
         />

@@ -1,12 +1,17 @@
-import ActionsSheet from "@/components/actions-sheet";
-import NodeActions from "@/components/actions/nodes";
+import NodeActionButtons from "@/components/actions/nodes/buttons";
 import { DetailHeader, DetailTabs } from "@/components/detail-header";
 import { NodeFacts } from "@/components/nodes/plate";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { nodeOptions, useRefresh } from "@/lib/queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound, Outlet, retainSearchParams } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  notFound,
+  Outlet,
+  retainSearchParams,
+  useNavigate,
+} from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { z } from "zod";
 
@@ -45,6 +50,7 @@ const switchTabs = [
 
 function RouteComponent() {
   const refresh = useRefresh();
+  const navigate = useNavigate();
   const nodeName = Route.useParams().node;
   const { data } = useSuspenseQuery(nodeOptions(nodeName));
   const host = data[0];
@@ -58,9 +64,13 @@ function RouteComponent() {
           facts={<NodeFacts host={host} name={nodeName} />}
           actions={
             <>
-              <ActionsSheet type="node" checked={nodeName} length={1}>
-                <NodeActions nodes={nodeName} />
-              </ActionsSheet>
+              <NodeActionButtons
+                nodes={nodeName}
+                count={1}
+                look="header"
+                edit={false}
+                onDeleted={() => void navigate({ to: "/nodes" })}
+              />
               <Button variant="secondary" type="button" onClick={() => void refresh()}>
                 <RefreshCw />
                 <span className="sr-only md:not-sr-only">Refresh</span>

@@ -126,7 +126,7 @@ func (s *Service) ClearSEL(ctx context.Context, targets []Target) []NodeResult[A
 	return run(ctx, s, targets, s.clearSELOne)
 }
 
-// AutoConfigure sets every target's iDRAC to auto configure once on its next boot
+// AutoConfigure sets every target's iDRAC to auto configure once, which renews its DHCP lease and requests a config file from Grendel
 func (s *Service) AutoConfigure(ctx context.Context, targets []Target) []NodeResult[Ack] {
 	return run(ctx, s, targets, s.autoConfigureOne)
 }

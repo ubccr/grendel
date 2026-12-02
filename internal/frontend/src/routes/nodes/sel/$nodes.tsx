@@ -1,7 +1,6 @@
 import { BmcResponseModelBmcSelLog } from "@/client";
-import ActionsSheet from "@/components/actions-sheet";
-import NodesSelAction from "@/components/actions/nodes/sel";
-import { DataTable, DataTableActions } from "@/components/data-table/data-table";
+import { SelClearButton } from "@/components/actions/nodes/sel";
+import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/header";
 import {
   nodeColumns,
@@ -11,7 +10,8 @@ import {
   nodeTreeTable,
   type NodeTreeRow,
 } from "@/components/nodes/bmc-columns";
-import type { DataTableColumnDef } from "@/components/data-table/features";
+import type { DataTableColumnDef, DataTableInstance } from "@/components/data-table/features";
+import { fold } from "@/lib/nodeset";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -86,6 +86,16 @@ export const Route = createFileRoute("/nodes/sel/$nodes")({
     queryClient.ensureQueryData(selOptions(nodes, Number(limit))),
 });
 
+function selectedNodes(table: DataTableInstance<Entry>) {
+  return [
+    ...new Set(
+      table
+        .getSelectedRowModel()
+        .flatRows.flatMap((r) => (r.original.node ? [r.original.node] : [])),
+    ),
+  ];
+}
+
 function RouteComponent() {
   const { limit } = Route.useSearch();
   const { data, isFetching } = useSuspenseQuery(selOptions(Route.useParams().nodes, Number(limit)));
@@ -97,24 +107,6 @@ function RouteComponent() {
     () => nodeTree<SelEntry>((data.results ?? []).map((r) => ({ ...r, items: r.data?.entries }))),
     [data],
   );
-
-  const actions: DataTableActions<Entry> = ({ table }) => {
-    const nodes = [
-      ...new Set(
-        table
-          .getSelectedRowModel()
-          .flatRows.map((v) => v.original.node)
-          .filter(Boolean),
-      ),
-    ];
-    return (
-      <ActionsSheet type="node" checked={nodes.join(",")} length={nodes.length}>
-        <div className="grid gap-4 sm:grid-cols-1">
-          <NodesSelAction nodes={nodes.join(",")} />
-        </div>
-      </ActionsSheet>
-    );
-  };
 
   return (
     <div className="grid gap-2">
@@ -152,7 +144,11 @@ function RouteComponent() {
           <DataTable
             getRowId={nodeRowId}
             columns={columns}
-            Actions={actions}
+            selectionBar={{
+              noun: "node",
+              count: (table) => selectedNodes(table).length,
+              render: (table) => <SelClearButton nodes={fold(selectedNodes(table))} />,
+            }}
             selectable
             tree={nodeTreeTable}
             getRowTone={nodeRowTone}

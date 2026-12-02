@@ -20,7 +20,7 @@ export function DetailHeader({
           <h1 className="font-mono text-3xl font-semibold tracking-tight break-all">{title}</h1>
           {facts && <dl className="flex flex-wrap gap-x-4 gap-y-3 pl-4">{facts}</dl>}
         </div>
-        {actions && <div className="flex gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
       {nav}
     </header>

@@ -1,7 +1,6 @@
 import { BmcResponseModelBmcJobList } from "@/client";
-import ActionsSheet from "@/components/actions-sheet";
-import JobsDeleteAction from "@/components/actions/jobs/delete";
-import { DataTable, DataTableActions } from "@/components/data-table/data-table";
+import { JobsClearDialog } from "@/components/actions/jobs/delete";
+import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/header";
 import {
   nodeColumns,
@@ -11,7 +10,7 @@ import {
   nodeTreeTable,
   type NodeTreeRow,
 } from "@/components/nodes/bmc-columns";
-import type { DataTableColumnDef } from "@/components/data-table/features";
+import type { DataTableColumnDef, DataTableInstance } from "@/components/data-table/features";
 import { Card, CardContent } from "@/components/ui/card";
 import { jobsOptions } from "@/lib/queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -61,6 +60,20 @@ export const Route = createFileRoute("/nodes/jobs/$nodes")({
     queryClient.ensureQueryData(jobsOptions(nodes)),
 });
 
+// the selection holds node rows too, when a whole node is checked, so only the job rows under them count
+function selectedJobs(table: DataTableInstance<nodeJob>) {
+  return table
+    .getSelectedRowModel()
+    .flatRows.filter((r) => r.depth > 0 && r.original.id)
+    .map((r) => r.original);
+}
+
+function jobsByNode(jobs: nodeJob[]) {
+  const byNode: Record<string, string[]> = {};
+  for (const { node, id } of jobs) (byNode[node] ??= []).push(id!);
+  return byNode;
+}
+
 function RouteComponent() {
   const { data, isFetching } = useSuspenseQuery(jobsOptions(Route.useParams().nodes));
 
@@ -69,31 +82,17 @@ function RouteComponent() {
     [data],
   );
 
-  const actions: DataTableActions<nodeJob> = ({ table }) => {
-    const checked = new Map<string, string[]>();
-    // the selection holds node rows too, when a whole node is checked, so take only the job rows under them
-    const selected = table.getSelectedRowModel().flatRows.filter((v) => v.depth > 0);
-    selected.forEach((v) => {
-      const { node, id } = v.original;
-      if (!id) return;
-      checked.set(node, [id, ...(checked.get(node) ?? [])]);
-    });
-
-    const length = selected.length;
-    return (
-      <ActionsSheet checked={""} length={length}>
-        <JobsDeleteAction list={Object.fromEntries(checked)} />
-      </ActionsSheet>
-    );
-  };
-
   return (
     <Card>
       <CardContent className="p-2">
         <DataTable
           getRowId={nodeRowId}
           columns={columns}
-          Actions={actions}
+          selectionBar={{
+            noun: "job",
+            count: (table) => selectedJobs(table).length,
+            render: (table) => <JobsClearDialog list={jobsByNode(selectedJobs(table))} />,
+          }}
           selectable
           tree={nodeTreeTable}
           getRowTone={nodeRowTone}

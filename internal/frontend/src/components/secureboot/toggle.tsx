@@ -1,5 +1,5 @@
 import { postV1BmcSecurebootMutation } from "@/client/@tanstack/react-query.gen";
-import { ConfirmDialog } from "@/components/actions/action-card";
+import { ConfirmDialog } from "@/components/actions/confirm-dialog";
 import NodesetView from "@/components/nodeset-view";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@tanstack/react-query";

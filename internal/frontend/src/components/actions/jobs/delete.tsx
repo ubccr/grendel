@@ -1,11 +1,12 @@
 import { postV1BmcJobsClearMutation } from "@/client/@tanstack/react-query.gen";
-import ActionCard, { ConfirmDialog } from "@/components/actions/action-card";
+import { ConfirmDialog } from "@/components/actions/confirm-dialog";
 import NodesetView from "@/components/nodeset-view";
+import { lookProps } from "@/components/selection-bar";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { BmcResponse, toastBmcResponse } from "@/lib/bmc";
 import { useMutation } from "@tanstack/react-query";
-import { LoaderCircle } from "lucide-react";
+import { ListX, LoaderCircle } from "lucide-react";
 
 // byJobs groups nodes that have the same jobs selected, since one clear request removes the same ids from every node it names
 function byJobs(list: { [node: string]: string[] }) {
@@ -69,9 +70,9 @@ export function JobsClearDialog({ list = {}, allNodes }: clearProps) {
   return (
     <ConfirmDialog
       trigger={
-        <Button variant="secondary" disabled={isPending || (!allNodes && !hasSelection)}>
-          {isPending && <LoaderCircle className="animate-spin" />}
-          Clear
+        <Button {...lookProps("bar")} disabled={isPending || (!allNodes && !hasSelection)}>
+          {isPending ? <LoaderCircle className="animate-spin" /> : <ListX />}
+          {allNodes ? "Clear job queue" : "Clear jobs"}
         </Button>
       }
       onConfirm={clear}
@@ -90,15 +91,5 @@ export function JobsClearDialog({ list = {}, allNodes }: clearProps) {
         </>
       )}
     </ConfirmDialog>
-  );
-}
-
-export default function JobsDeleteAction({ list }: { list: { [key: string]: string[] } }) {
-  return (
-    <ActionCard
-      title="Delete Jobs"
-      description="Delete the selected jobs from each node's queue."
-      footer={<JobsClearDialog list={list} />}
-    />
   );
 }

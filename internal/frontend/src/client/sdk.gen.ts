@@ -333,7 +333,7 @@ export const getV1BmcBiosRegistry = <ThrowOnError extends boolean = false>(optio
  *
  * ---
  *
- * Set iDRAC(s) to auto configure once, on the node's next boot. Dell only
+ * Set iDRAC(s) to auto configure once: each renews its DHCP lease and requests a config file from Grendel. Dell only
  */
 export const postV1BmcConfigureAuto = <ThrowOnError extends boolean = false>(options?: Options<PostV1BmcConfigureAutoData, ThrowOnError>): RequestResult<PostV1BmcConfigureAutoResponses, PostV1BmcConfigureAutoErrors, ThrowOnError> => (options?.client ?? client).post<PostV1BmcConfigureAutoResponses, PostV1BmcConfigureAutoErrors, ThrowOnError>({
     security: [{

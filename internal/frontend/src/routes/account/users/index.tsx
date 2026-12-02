@@ -1,10 +1,7 @@
 import { User } from "@/client";
 import { getV1UsersOptions } from "@/client/@tanstack/react-query.gen";
-import ActionsSheet from "@/components/actions-sheet";
-import UsersDeleteAction from "@/components/actions/users/delete";
-import UsersEnabledAction from "@/components/actions/users/enabled";
-import UsersRoleAction from "@/components/actions/users/role";
-import { DataTable, DataTableActions } from "@/components/data-table/data-table";
+import UserActionButtons from "@/components/actions/users/buttons";
+import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -71,21 +68,6 @@ const columns: DataTableColumnDef<User, any>[] = [
 function RouteComponent() {
   const { data, isFetching } = useSuspenseQuery(getV1UsersOptions());
 
-  const actions: DataTableActions<User> = ({ table }) => {
-    const checked = table
-      .getSelectedRowModel()
-      .rows.map((v) => v.original.username)
-      .join(",");
-    return (
-      <ActionsSheet checked={checked} length={table.getSelectedRowModel().rows.length}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <UsersDeleteAction users={checked} />
-          <UsersRoleAction users={checked} />
-          <UsersEnabledAction users={checked} />
-        </div>
-      </ActionsSheet>
-    );
-  };
   return (
     <Card>
       <CardContent>
@@ -94,7 +76,16 @@ function RouteComponent() {
           getRowId={(user, i) => user.username ?? String(i)}
           columns={columns}
           data={data}
-          Actions={actions}
+          selectionBar={{
+            noun: "user",
+            render: (table) => (
+              <UserActionButtons
+                users={table
+                  .getSelectedRowModel()
+                  .rows.flatMap((r) => (r.original.username ? [r.original.username] : []))}
+              />
+            ),
+          }}
           progress={isFetching}
         />
       </CardContent>

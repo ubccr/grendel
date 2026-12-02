@@ -3,8 +3,7 @@ import {
   getV1UsersOptions,
   patchV1RolesMutation,
 } from "@/client/@tanstack/react-query.gen";
-import ActionsSheet from "@/components/actions-sheet";
-import RolesDeleteAction from "@/components/actions/roles/delete";
+import RoleActionButtons from "@/components/actions/roles/buttons";
 import { DetailHeader, Fact, Unset } from "@/components/detail-header";
 import { ErrorPanel } from "@/components/error-panel";
 import { SaveBar } from "@/components/form-layout";
@@ -25,7 +24,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useUser } from "@/hooks/user-provider";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Lock, Search, ShieldOff, TriangleAlert, UserRound } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -99,6 +98,7 @@ function RoleEditor({
   all: Permission[];
 }) {
   const { user } = useUser();
+  const navigate = useNavigate();
   const { mutate, isPending } = useMutation(patchV1RolesMutation());
   const groups = groupPermissions(all);
   const entries = groups.flatMap((g) => g.entries);
@@ -154,9 +154,11 @@ function RoleEditor({
           facts={<RoleFacts name={name} entries={entries} granted={granted} />}
           actions={
             !locked && (
-              <ActionsSheet checked={name} length={1}>
-                <RolesDeleteAction roles={name} />
-              </ActionsSheet>
+              <RoleActionButtons
+                names={[name]}
+                look="header"
+                onDeleted={() => void navigate({ to: "/account/roles" })}
+              />
             )
           }
         />
