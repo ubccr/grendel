@@ -3,11 +3,31 @@ import react from "@vitejs/plugin-react";
 import path from "path";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import basicSsl from "@vitejs/plugin-basic-ssl";
+import type { Plugin } from "vite";
+
+// The editors only use yaml, json and plaintext. These language services would add about 9 MB of workers to the grendeld binary; their syntax highlighting is registered elsewhere and stays.
+const unusedMonacoLanguageServices =
+  /\/monaco-editor\/esm\/vs\/languages\/features\/(css|html|typescript)\/register\.js$/;
+
+function dropUnusedMonacoLanguageServices(): Plugin {
+  return {
+    name: "drop-unused-monaco-language-services",
+    enforce: "pre",
+    load(id) {
+      if (unusedMonacoLanguageServices.test(id)) return "export {};";
+    },
+  };
+}
 
 // https://vite.dev/config/
 export default defineConfig(() => {
   return {
-    plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), basicSsl()],
+    plugins: [
+      tanstackRouter({ target: "react", autoCodeSplitting: true }),
+      react(),
+      basicSsl(),
+      dropUnusedMonacoLanguageServices(),
+    ],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/select";
 import { themeToMonaco, useTheme } from "@/hooks/theme-provider";
 import AuthRedirect from "@/lib/auth";
-import { Editor } from "@monaco-editor/react";
+import { Editor } from "@/lib/monaco";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute } from "@tanstack/react-router";
 

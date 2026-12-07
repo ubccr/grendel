@@ -1,4 +1,4 @@
-import Editor from "@monaco-editor/react";
+import { Editor } from "@/lib/monaco";
 import { createFileRoute } from "@tanstack/react-router";
 import { themeToMonaco, useTheme } from "@/hooks/theme-provider";
 

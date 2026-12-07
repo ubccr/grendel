@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTheme } from "@/hooks/theme-provider";
 import AuthRedirect from "@/lib/auth";
-import { Editor } from "@monaco-editor/react";
+import { Editor } from "@/lib/monaco";
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
