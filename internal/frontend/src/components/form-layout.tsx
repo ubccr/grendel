@@ -3,7 +3,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { revalidateLogic } from "@tanstack/react-form";
 import { LoaderCircle } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 // A faint filled box until hovered or focused, so empty cells in a dense table stay visible without a wall of outlines
 export const cellInput =
@@ -71,20 +71,24 @@ export function Field({
   );
 }
 
-// noun names what is saved, as in "Add node", and invalid says a save was refused because fields failed validation
+// noun names what is saved, as in "Create node", and invalid says a save was refused because fields failed validation. onAddAndStay offers a second way to add that keeps the form open, for adding several in a row
 export function SaveBar({
   noun,
   adding,
   pending,
   invalid,
   onDiscard,
+  onAddAndStay,
 }: {
   noun: string;
   adding: boolean;
   pending: boolean;
   invalid?: boolean;
   onDiscard: () => void;
+  onAddAndStay?: () => void;
 }) {
+  // which button started the save, so its spinner is the one that turns
+  const [staying, setStaying] = useState(false);
   return (
     <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background/95 px-4 py-2.5 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80">
       {invalid ? (
@@ -93,7 +97,7 @@ export function SaveBar({
         </span>
       ) : (
         <span className="text-sm text-muted-foreground">
-          {adding ? `The ${noun} is added when you save it.` : "You have unsaved changes."}
+          {adding ? `The ${noun} is created when you save it.` : "You have unsaved changes."}
         </span>
       )}
       <div className="flex gap-2">
@@ -102,9 +106,23 @@ export function SaveBar({
             Discard
           </Button>
         )}
-        <Button type="submit" disabled={pending}>
-          {pending && <LoaderCircle className="animate-spin" />}
-          {adding ? `Add ${noun}` : "Save changes"}
+        {adding && onAddAndStay && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() => {
+              setStaying(true);
+              onAddAndStay();
+            }}
+          >
+            {pending && staying && <LoaderCircle className="animate-spin" />}
+            Create and add another
+          </Button>
+        )}
+        <Button type="submit" disabled={pending} onClick={() => setStaying(false)}>
+          {pending && !staying && <LoaderCircle className="animate-spin" />}
+          {adding ? `Create ${noun}` : "Save changes"}
         </Button>
       </div>
     </div>

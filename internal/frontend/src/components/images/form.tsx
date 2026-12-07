@@ -53,7 +53,8 @@ export default function ImageForm({ data }: { data?: BootImage }) {
   const form = useForm({
     defaultValues: data,
     validationLogic: validateOnSave,
-    onSubmit: async ({ value }) => {
+    onSubmitMeta: { stay: false },
+    onSubmit: async ({ value, meta }) => {
       if (value == undefined) return;
       // a refused save is toasted like any failed change, so the rejection is dropped here rather than left unhandled
       await mutateAsync(
@@ -62,8 +63,8 @@ export default function ImageForm({ data }: { data?: BootImage }) {
           onSuccess: (res) => {
             toast.success(res?.title, { description: res?.detail });
             if (!adding) form.reset(value);
-            // a renamed image is only found under its new name, so the page moves there
-            if (!adding && value.name !== data?.name)
+            // a new image opens on its own page unless it was added with Create and add another, and a renamed one is only found under its new name
+            if (!meta.stay && value.name && value.name !== data?.name)
               navigate({ to: "/images/$image", params: { image: value.name } });
           },
         },
@@ -335,6 +336,7 @@ export default function ImageForm({ data }: { data?: BootImage }) {
               pending={isPending}
               invalid={invalid}
               onDiscard={() => form.reset()}
+              onAddAndStay={() => form.handleSubmit({ stay: true })}
             />
           )
         }

@@ -145,8 +145,9 @@ export default function NodeForm({ data }: { data?: Host }) {
   const form = useForm({
     defaultValues: data,
     validationLogic: validateOnSave,
+    onSubmitMeta: { stay: false },
     validators: { onDynamic: checkNode },
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value, meta }) => {
       if (value == undefined) return;
       // a refused save is toasted like any failed change, so the rejection is dropped here rather than left unhandled
       await mutateAsync(
@@ -155,8 +156,8 @@ export default function NodeForm({ data }: { data?: Host }) {
           onSuccess: (res) => {
             toast.success(res?.title, { description: res?.detail });
             if (!adding) form.reset(value);
-            // a renamed node is only found under its new name, so the page moves there
-            if (!adding && value.name && value.name !== data?.name)
+            // a new node opens on its own page unless it was added with Create and add another, and a renamed one is only found under its new name
+            if (!meta.stay && value.name && value.name !== data?.name)
               navigate({ to: "/nodes/$node/node", params: { node: value.name } });
           },
         },
@@ -537,6 +538,7 @@ export default function NodeForm({ data }: { data?: Host }) {
               pending={isPending}
               invalid={invalid}
               onDiscard={() => form.reset()}
+              onAddAndStay={() => form.handleSubmit({ stay: true })}
             />
           )
         }
