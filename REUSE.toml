@@ -13,6 +13,8 @@ path = [
     "docs/pyproject.toml",
     "NOTICE",
     "configs/grendel.toml.sample",
+    "configs/ansible.grendel.sh.sample",
+    "configs/clush.grendel.conf.sample",
     "docs/requirements.txt",
     "internal/firmware/Makefile",
     "internal/firmware/boot.ipxe",

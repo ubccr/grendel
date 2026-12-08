@@ -59,3 +59,4 @@ nav:
       - Provision Status: advanced/provision-status.md
   - Integrations:
       - ClusterShell: integrations/clush.md
+      - Ansible: integrations/ansible.md

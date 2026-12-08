@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ansible inventory script, copy it, make it executable and pass it to ansible with -i
+# Add a nodeset, --tags or --bmc-hosts before "$@" to change which hosts are returned
+exec grendel node inventory "$@"
