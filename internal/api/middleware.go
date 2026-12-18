@@ -6,6 +6,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/go-fuego/fuego"
 	"github.com/rs/cors"
 	"github.com/ubccr/grendel/internal/settings"
+	"github.com/ubccr/grendel/internal/store"
 )
 
 func (h *Handler) authMiddleware(next http.Handler) http.Handler {
@@ -37,13 +39,7 @@ func (h *Handler) authMiddleware(next http.Handler) http.Handler {
 		}
 
 		if rawToken == "" {
-			err := fuego.UnauthorizedError{
-				Err:    fmt.Errorf("authentication error ip=%s", r.RemoteAddr),
-				Title:  "Error",
-				Detail: "failed to authenticate",
-			}
-			ErrorSerializer(w, r, err)
-			log.Error(err.Unwrap().Error())
+			rejectSession(w, r, fmt.Errorf("authentication error ip=%s", r.RemoteAddr), "failed to authenticate")
 			return
 		}
 
@@ -51,36 +47,33 @@ func (h *Handler) authMiddleware(next http.Handler) http.Handler {
 
 		claims, err := ParseToken(token, settings.APISecret.Get())
 		if err != nil {
-			err := fuego.HTTPError{
-				Status: http.StatusBadRequest,
-				Err:    err,
-				Title:  "Error",
-				Detail: "Failed to verify token",
-			}
-			ErrorSerializer(w, r, err)
-			log.Error(err.Unwrap().Error())
+			rejectSession(w, r, err, "Failed to verify token")
 			return
 		}
 
 		user, err := h.DB.GetUserByName(claims.username)
+		if errors.Is(err, store.ErrNotFound) {
+			rejectSession(w, r, err, "Invalid Username")
+			return
+		}
 		if err != nil {
 			err := fuego.HTTPError{
-				Status: http.StatusBadRequest,
+				Status: http.StatusInternalServerError,
 				Err:    err,
 				Title:  "Error",
-				Detail: "Invalid Username",
+				Detail: "Failed to look up the account",
 			}
 			ErrorSerializer(w, r, err)
 			log.Error(err.Unwrap().Error())
 			return
 		}
 
+		// a disabled account still has a valid session, which a new account keeps while it waits for an administrator, so it is refused rather than signed out
 		if !user.Enabled {
-			err := fuego.HTTPError{
-				Status: http.StatusBadRequest,
+			err := fuego.ForbiddenError{
 				Err:    fmt.Errorf("user %s is not enabled", user.Username),
 				Title:  "Error",
-				Detail: "Account disabled, please ask an admin to enable it",
+				Detail: "This account is disabled. Ask an administrator to enable it.",
 			}
 			ErrorSerializer(w, r, err)
 			log.Error(err.Unwrap().Error())
@@ -120,6 +113,13 @@ func (h *Handler) authMiddleware(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+// rejectSession answers 401 with a WWW-Authenticate challenge, which tells a missing or dead session apart from the 401 that signin and reset give a wrong password
+func rejectSession(w http.ResponseWriter, r *http.Request, err error, detail string) {
+	w.Header().Set("WWW-Authenticate", `Bearer realm="grendel"`)
+	ErrorSerializer(w, r, fuego.UnauthorizedError{Err: err, Title: "Error", Detail: detail})
+	log.Error(err.Error())
 }
 
 func logMiddleware(next http.Handler) http.Handler {

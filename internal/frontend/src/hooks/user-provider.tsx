@@ -1,8 +1,12 @@
+import { client } from "@/client/client.gen";
 import { readStored, useStoredValue } from "@/hooks/use-stored-value";
 import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
 const userStorageKey = "user";
+
+// one toast stands for however the session ended, so the requests that fail together when it does don't each add their own
+const sessionEndedToast = "session-ended";
 
 export type User = {
   username: string;
@@ -49,11 +53,30 @@ export function UserProvider({ children, ...props }: UserProviderProps) {
       if (readStored(userStorageKey) !== stored) return;
       signOut();
       toast.warning("Session expired", {
+        id: sessionEndedToast,
         description: "Authentication token has expired, please login again",
       });
     }, user.expire - Date.now());
     return () => clearTimeout(timer);
   }, [user, stored, signOut]);
+
+  // the server can refuse a session this browser still holds, when its cookie is gone, its token can't be verified or its account was deleted
+  const signedIn = user !== null;
+  useEffect(() => {
+    if (!signedIn) return;
+    const id = client.interceptors.response.use((response) => {
+      // a wrong password at signin or reset also answers 401, but without the challenge
+      if (response.status === 401 && response.headers.has("WWW-Authenticate")) {
+        signOut();
+        toast.warning("Signed out", {
+          id: sessionEndedToast,
+          description: "Grendel no longer accepts this session. Sign in again to continue.",
+        });
+      }
+      return response;
+    });
+    return () => client.interceptors.response.eject(id);
+  }, [signedIn, signOut]);
 
   const value = {
     user,

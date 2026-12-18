@@ -34,7 +34,7 @@ type Store interface {
 	// GetUsers returns a list of all the usernames
 	GetUsers() ([]model.User, error)
 
-	// GetUserByName returns a user
+	// GetUserByName returns a user, failing with ErrNotFound when there is none
 	GetUserByName(name string) (*model.User, error)
 
 	// UpdateUserRole updates the role of the given users

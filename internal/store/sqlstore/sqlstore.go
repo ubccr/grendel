@@ -206,6 +206,9 @@ func (s *SqlStore) GetUserByName(name string) (*model.User, error) {
 	ctx := context.Background()
 
 	user, err := s.q.UserFetch(ctx, s.ro, name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, store.ErrNotFound
+	}
 	if err != nil {
 		return nil, err
 	}

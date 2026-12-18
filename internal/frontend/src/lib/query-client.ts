@@ -43,6 +43,8 @@ export function createQueryClient(): QueryClient {
   const queryClient: QueryClient = new QueryClient({
     mutationCache: new MutationCache({
       onError: (error, _variables, _result, mutation) => {
+        // the 401 handler in user-provider already toasts that the session ended
+        if ((error as { status?: number } | null)?.status === 401) return;
         if (!mutation.meta?.quietError) errorToast(error);
       },
       onSuccess: (data, _variables, _result, mutation) => {

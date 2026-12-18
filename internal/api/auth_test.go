@@ -162,6 +162,7 @@ func TestResetWrongCurrentPasswordIs401(t *testing.T) {
 
 	rec := send(t, mux, http.MethodPatch, "/v1/auth/reset", `{"current_password":"wrong-password","new_password":"password-2"}`, session)
 	assert.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
+	assert.Empty(t, rec.Header().Get("WWW-Authenticate"), "a wrong password is not a dead session")
 	ok, _, _ := db.VerifyUser("alice", "password-1")
 	assert.True(t, ok, "a refused reset keeps the old password")
 
@@ -169,6 +170,46 @@ func TestResetWrongCurrentPasswordIs401(t *testing.T) {
 	assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	ok, _, _ = db.VerifyUser("alice", "password-2")
 	assert.True(t, ok)
+}
+
+// the web UI signs out on a 401 that carries a WWW-Authenticate challenge, so every session the server won't accept must answer one, and nothing else may
+func TestRejectedSessionIs401(t *testing.T) {
+	db, mux := newAuthTestServer(t)
+	session := signinAs(t, db, mux, "alice", model.RoleUser.String())
+	forged := []*http.Cookie{{Name: "Authorization", Value: "Bearer not-a-token"}}
+	get := func(path string, cookies []*http.Cookie) *httptest.ResponseRecorder {
+		return send(t, mux, http.MethodGet, path, "", cookies)
+	}
+	rejected := func(rec *httptest.ResponseRecorder, why string) {
+		assert.Equal(t, http.StatusUnauthorized, rec.Code, why)
+		assert.NotEmpty(t, rec.Header().Get("WWW-Authenticate"), why)
+	}
+
+	rejected(get("/v1/nodes", nil), "no session")
+	rejected(get("/v1/nodes", forged), "unverifiable token")
+
+	rec := get("/v1/users", session)
+	assert.Equal(t, http.StatusForbidden, rec.Code, "role without permission")
+	assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
+
+	require.NoError(t, db.UpdateUserEnabled("alice", false))
+	rec = get("/v1/nodes", session)
+	assert.Equal(t, http.StatusForbidden, rec.Code, "a disabled account keeps its session")
+	assert.Contains(t, rec.Body.String(), "disabled")
+
+	require.NoError(t, db.DeleteUser("alice"))
+	rejected(get("/v1/nodes", session), "deleted account")
+}
+
+// a store fault while checking the session is the server's, so it must not sign the person out
+func TestSessionCheckStoreFaultIs500(t *testing.T) {
+	db, mux := newAuthTestServer(t)
+	session := signinAs(t, db, mux, "alice", model.RoleUser.String())
+	require.NoError(t, db.Close())
+
+	rec := send(t, mux, http.MethodGet, "/v1/nodes", "", session)
+	assert.Equal(t, http.StatusInternalServerError, rec.Code, rec.Body.String())
+	assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
 }
 
 // the user list is readable by more than administrators, so it must not hand out password hashes; the database dump still carries them so a restore keeps passwords
