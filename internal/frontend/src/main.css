@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* inside another card's content, such as a node tab; :is, unlike :where, lets these rules beat the sm: ones they undo */
+@custom-variant framed (&:is([data-slot="card-content"] *));
 
 :root {
   --radius: 0.625rem;

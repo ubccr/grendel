@@ -12,6 +12,7 @@ import { DefaultNotFound } from "./components/default-not-found.tsx";
 import { DefaultErrorComponent } from "./components/error.tsx";
 import { Loading } from "./components/loading.tsx";
 import { UserProvider, useUser } from "./hooks/user-provider.tsx";
+import { UnreachableError } from "./lib/describe-error.ts";
 import { createQueryClient } from "./lib/query-client.ts";
 import { routeTree } from "./routeTree.gen";
 
@@ -47,6 +48,19 @@ declare module "@tanstack/react-router" {
 client.setConfig({
   baseUrl: `${window.location.origin}`,
   throwOnError: true,
+});
+
+// the client throws a failed fetch as a bare TypeError, and an error body that isn't JSON, such as a proxy's empty 502, as a string or {} without its status
+client.interceptors.error.use((error, response, request) => {
+  if (!response) return request && error instanceof TypeError ? new UnreachableError(error) : error;
+  if (response.ok || (typeof error === "object" && error !== null && "status" in error))
+    return error;
+  const plain = response.headers.get("content-type")?.startsWith("text/plain");
+  return {
+    status: response.status,
+    title: response.statusText || `HTTP ${response.status}`,
+    detail: plain && typeof error === "string" ? error.trim() || undefined : undefined,
+  };
 });
 
 createRoot(document.getElementById("root")!).render(

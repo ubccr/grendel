@@ -27,7 +27,13 @@ export const Route = createFileRoute("/nodes/$node")({
     const hosts = await queryClient.ensureQueryData(nodeOptions(node));
     if (hosts.length != 1)
       throw notFound({
-        data: { message: `Query '${node}' matched ${hosts.length} node(s)` },
+        data: {
+          title: hosts.length === 0 ? "Node not found" : "More than one node matches",
+          message:
+            hosts.length === 0
+              ? `No node is named ${node}.`
+              : `${node} matches ${hosts.length} nodes. Open one of them by its full name.`,
+        },
       });
   },
 });
