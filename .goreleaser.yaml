@@ -23,8 +23,20 @@ builds:
       - CGO_ENABLED=1
     goarch:
       - amd64
+      - arm64
     goos:
       - linux
+    overrides:
+      - goos: linux
+        goarch: amd64
+        env:
+          - CGO_ENABLED=1
+          - CC=x86_64-linux-gnu-gcc
+      - goos: linux
+        goarch: arm64
+        env:
+          - CGO_ENABLED=1
+          - CC=aarch64-linux-gnu-gcc
     ldflags:
       - -s -w -X github.com/ubccr/grendel/internal/version.Version={{.Version}}
       - -extldflags=-static
@@ -40,6 +52,7 @@ builds:
       - CGO_ENABLED=0
     goarch:
       - amd64
+      - arm64
     goos:
       - linux
     ldflags:
@@ -104,6 +117,7 @@ dockers_v2:
     dockerfile: Dockerfile
     platforms:
       - linux/amd64
+      - linux/arm64
     extra_files:
       - configs/grendel.toml.sample
     labels:

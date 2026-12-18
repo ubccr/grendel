@@ -1,4 +1,5 @@
-FROM alpine:3.22 AS build
+# runs on the build host, since everything it prepares is the same on every arch
+FROM --platform=$BUILDPLATFORM alpine:3.22 AS build
 
 # the ca bundle is for pulling boot images and talking to BMCs over https, and comes with the alpine base image
 RUN mkdir -p /out/etc/ssl/certs /out/etc/grendel /out/tmp /out/var/lib/grendel/images /out/var/lib/grendel/repo /out/var/lib/grendel/templates /out/var/lib/grendel/db \

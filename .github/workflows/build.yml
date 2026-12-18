@@ -11,6 +11,20 @@ permissions:
   contents: write
 
 jobs:
+  test-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: "go.mod"
+
+      - name: Run tests
+        run: go test ./...
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -32,9 +46,12 @@ jobs:
           path: internal/firmware/bin
           key: ipxe-build-${{ steps.get-ipxe-commit.outputs.id }}-${{ hashFiles('internal/firmware/Makefile') }}
 
+      - name: install cross compiler
+        run: sudo apt-get update && sudo apt-get install gcc-aarch64-linux-gnu libc6-dev-arm64-cross gcc -y
+
       - name: install iPXE deps
         if: ${{ steps.cache-ipxe.outputs.cache-hit != 'true' }}
-        run: sudo apt-get update && sudo apt-get install gcc-aarch64-linux-gnu liblzma-dev xz-utils gcc -y
+        run: sudo apt-get install liblzma-dev xz-utils -y
 
       - name: build iPXE
         if: ${{ steps.cache-ipxe.outputs.cache-hit != 'true' }}
