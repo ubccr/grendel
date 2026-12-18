@@ -23,6 +23,11 @@ func TestEscapeFilter(t *testing.T) {
 		{"split across reads", []string{"\r", "~", "."}, "\r", escapeQuit},
 		{"input pasted after help is still sent", []string{"~?uptime\r"}, "uptime\r", escapeHelp},
 		{"nothing is sent after a disconnect", []string{"~.uptime\r"}, "", escapeQuit},
+		{"a cursor position report keeps the start of a line", []string{"ls\r", "\x1b[24;1R", "~."}, "ls\r\x1b[24;1R", escapeQuit},
+		{"a report split across reads", []string{"\r\x1b[2", "4;1", "R~."}, "\r\x1b[24;1R", escapeQuit},
+		{"the ~ ending the delete key is sent", []string{"\x1b[3~~."}, "\x1b[3~", escapeQuit},
+		{"a sequence mid line does not start one", []string{"ls\x1b[D~."}, "ls\x1b[D~.", escapeNone},
+		{"escape then enter starts a line", []string{"\x1b\r~."}, "\x1b\r", escapeQuit},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &escapeFilter{lineStart: true}

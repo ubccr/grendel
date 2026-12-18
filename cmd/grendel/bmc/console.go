@@ -160,7 +160,17 @@ const (
 type escapeFilter struct {
 	lineStart bool
 	pending   bool
+	seq       seqState
 }
+
+type seqState int
+
+const (
+	seqNone seqState = iota
+	seqEsc
+	seqCSI
+	seqSS3
+)
 
 // filter returns the bytes to send to the console up to an escape that needs acting on, and the input after that escape, which is still to be filtered
 func (f *escapeFilter) filter(in []byte) (out []byte, action escapeAction, rest []byte) {
@@ -177,16 +187,57 @@ func (f *escapeFilter) filter(in []byte) (out []byte, action escapeAction, rest 
 				out = append(out, '~')
 				f.lineStart = false
 				continue
-			default:
-				out = append(out, '~')
 			}
-		} else if f.lineStart && b == '~' {
+			out = append(out, '~')
+			f.lineStart = false
+		} else if f.lineStart && f.seq == seqNone && b == '~' {
 			f.pending = true
 			continue
 		}
 
 		out = append(out, b)
-		f.lineStart = b == '\r' || b == '\n'
+		if !f.sequence(b) {
+			f.lineStart = b == '\r' || b == '\n'
+		}
 	}
 	return out, escapeNone, nil
+}
+
+func (f *escapeFilter) sequence(b byte) bool {
+	switch f.seq {
+	case seqEsc:
+		switch {
+		case b == '[':
+			f.seq = seqCSI
+			return true
+		case b == 'O':
+			f.seq = seqSS3
+			return true
+		case b >= 0x20 && b <= 0x2f:
+			return true
+		case b >= 0x30 && b <= 0x7e:
+			f.seq = seqNone
+			return true
+		}
+	case seqCSI:
+		switch {
+		case b >= 0x20 && b <= 0x3f:
+			return true
+		case b >= 0x40 && b <= 0x7e:
+			f.seq = seqNone
+			return true
+		}
+	case seqSS3:
+		if b >= 0x20 && b <= 0x7e {
+			f.seq = seqNone
+			return true
+		}
+	}
+	// a control byte ends an unfinished sequence and counts as typed, so ESC then Enter still starts a line
+	f.seq = seqNone
+	if b == 0x1b {
+		f.seq = seqEsc
+		return true
+	}
+	return false
 }
